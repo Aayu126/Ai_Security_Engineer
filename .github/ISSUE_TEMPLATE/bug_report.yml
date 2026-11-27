@@ -1,0 +1,32 @@
+name: "Bug Report"
+description: "Report a bug, unexpected crash, or false positive/negative detection"
+title: "[Bug]: "
+labels: ["bug"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thanks for taking the time to report an issue and keep AI Security Engineer reliable!
+  - type: textarea
+    id: description
+    attributes:
+      label: "Describe the Bug"
+      placeholder: "A clear and concise description of what the bug is."
+    validations:
+      required: true
+  - type: textarea
+    id: reproduce
+    attributes:
+      label: "Steps to Reproduce"
+      placeholder: |
+        1. Run command 'ai-security-engineer scan ...'
+        2. See error / unexpected behavior
+    validations:
+      required: true
+  - type: textarea
+    id: environment
+    attributes:
+      label: "Environment Information"
+      placeholder: "Output of `ai-security-engineer doctor` or Python version and OS"
+    validations:
+      required: true

@@ -12,6 +12,8 @@
 <p align="center">
   <a href="https://github.com/Aayu126/Ai_Security_Engineer/actions/workflows/ci.yml"><img src="https://img.shields.io/github/actions/workflow/status/Aayu126/Ai_Security_Engineer/ci.yml?branch=main&amp;label=CI&amp;logo=githubactions&amp;logoColor=white&amp;style=flat-square" alt="CI"></a>
   <a href="https://github.com/Aayu126/Ai_Security_Engineer/actions/workflows/security-audit.yml"><img src="https://img.shields.io/github/actions/workflow/status/Aayu126/Ai_Security_Engineer/security-audit.yml?branch=main&amp;label=Security%20Audit&amp;logo=github&amp;logoColor=white&amp;style=flat-square" alt="Security Audit"></a>
+  <a href="https://pypi.org/project/ai-security-engineer/"><img src="https://img.shields.io/pypi/v/ai-security-engineer?logo=pypi&amp;logoColor=white&amp;style=flat-square" alt="PyPI Version"></a>
+  <a href="https://github.com/pre-commit/pre-commit"><img src="https://img.shields.io/badge/pre--commit-enabled-brightgreen?logo=pre-commit&amp;logoColor=white&amp;style=flat-square" alt="pre-commit"></a>
   <a href="https://www.python.org/"><img src="https://img.shields.io/badge/Python-3.11%20%7C%203.12%20%7C%203.13-3776AB?logo=python&amp;logoColor=white&amp;style=flat-square" alt="Python Version"></a>
   <a href="https://opensource.org/licenses/Apache-2.0"><img src="https://img.shields.io/badge/License-Apache_2.0-blue.svg?logo=apache&amp;logoColor=white&amp;style=flat-square" alt="License"></a>
   <a href="PRIVACY.md"><img src="https://img.shields.io/badge/Telemetry-Zero%20%28100%25%20Offline%29-brightgreen?logo=shield&amp;logoColor=white&amp;style=flat-square" alt="Zero Telemetry"></a>
@@ -479,6 +481,19 @@ jobs:
           category: ai-security-engineer-scanner
 ```
 
+### Git Pre-Commit Hook Integration
+
+Block secrets and high-severity code vulnerabilities automatically before each `git commit`:
+
+```yaml
+# Add to your repository's .pre-commit-config.yaml
+repos:
+  - repo: https://github.com/Aayu126/Ai_Security_Engineer
+    rev: v0.1.0
+    hooks:
+      - id: ai-security-engineer
+```
+
 ---
 
 ## Optional Local AI Explanation Feature
@@ -556,6 +571,12 @@ Contributions are welcome! Please read our [Contributing Guide](CONTRIBUTING.md)
 ## Security Vulnerability Reporting
 
 If you find a security vulnerability in AI Security Engineer itself, please do not open a public issue. Follow our responsible disclosure process in [SECURITY.md](SECURITY.md) and report it via [GitHub Private Vulnerability Reporting](https://github.com/Aayu126/Ai_Security_Engineer/security/advisories/new).
+
+---
+
+## 📈 Star History
+
+[![Star History Chart](https://api.star-history.com/svg?repos=Aayu126/Ai_Security_Engineer&type=Date)](https://star-history.com/#Aayu126/Ai_Security_Engineer&Date)
 
 ---
 

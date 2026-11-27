@@ -1,0 +1,55 @@
+name: "Rule Request"
+description: "Suggest a new security detection rule (Secret, SAST, SCA, or Misconfiguration)"
+title: "[Rule Request]: "
+labels: ["enhancement", "good first issue", "rule-request"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thanks for helping expand the security detection catalog of **AI Security Engineer**!
+  - type: dropdown
+    id: category
+    attributes:
+      label: "Rule Category"
+      options:
+        - "SECRETS (API Keys, Tokens, Credentials)"
+        - "SAST (Python AST Vulnerability)"
+        - "SCA (Vulnerable Package / Dependency)"
+        - "MISCONFIG (Dockerfile, Infrastructure, Network)"
+    validations:
+      required: true
+  - type: input
+    id: title
+    attributes:
+      label: "Rule Name / Vulnerability Title"
+      placeholder: "e.g. Hardcoded Stripe Secret Key / SQL Injection via str.format"
+    validations:
+      required: true
+  - type: textarea
+    id: description
+    attributes:
+      label: "Vulnerability Description & Risk"
+      placeholder: "Explain what makes this pattern dangerous and how an attacker could exploit it."
+    validations:
+      required: true
+  - type: textarea
+    id: vulnerable_example
+    attributes:
+      label: "Vulnerable Code Example"
+      placeholder: "Paste an example of code that should trigger this rule."
+      render: python
+    validations:
+      required: true
+  - type: textarea
+    id: remediation_example
+    attributes:
+      label: "Recommended Remediation / Safe Pattern"
+      placeholder: "Paste the corrected code or explain how to fix it."
+      render: python
+    validations:
+      required: true
+  - type: input
+    id: cwe
+    attributes:
+      label: "CWE Identifier (Optional)"
+      placeholder: "e.g. CWE-798, CWE-89"

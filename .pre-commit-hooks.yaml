@@ -1,0 +1,17 @@
+- id: ai-security-engineer
+  name: AI Security Engineer Audit
+  description: "Local-first application security audit for secrets, Python SAST, and misconfigurations."
+  entry: ai-security-engineer scan
+  language: python
+  pass_filenames: false
+  always_run: true
+  args: ["--severity", "HIGH", "--fail-on", "HIGH"]
+
+- id: ai-security-engineer-fix
+  name: AI Security Engineer Auto-Fix
+  description: "Preview and apply verified code fixes automatically."
+  entry: ai-security-engineer fix
+  language: python
+  pass_filenames: false
+  always_run: true
+  args: ["--yes"]
