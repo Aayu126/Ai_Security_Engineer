@@ -1,8 +1,7 @@
-# 🛡️ Kavachly (कवच)
+# Kavachly
 
-> **Build Fast. Secure Smarter.**
-> *Open-Source, Local-First Application Security Auditing CLI*
-> *Zero telemetry • Untrusted-safe • Approval-based remediation*
+> Build Fast. Secure Smarter.
+> Open-Source, Local-First Application Security Auditing CLI
 
 [![CI](https://github.com/Aayu126/-kavachly/actions/workflows/ci.yml/badge.svg)](https://github.com/Aayu126/-kavachly/actions/workflows/ci.yml)
 [![Security Self-Audit](https://github.com/Aayu126/-kavachly/actions/workflows/security-audit.yml/badge.svg)](https://github.com/Aayu126/-kavachly/actions/workflows/security-audit.yml)
@@ -11,224 +10,495 @@
 
 ---
 
-## 🌟 What is Kavachly?
+## What is Kavachly?
 
-**Kavachly** (*Kavach* = armor / protective shield in Sanskrit and Hindi) is an open-source, developer-first application security CLI designed to audit codebases locally—without transmitting proprietary source code or credentials to external clouds or third-party servers.
+Kavachly (derived from *Kavach*, the Sanskrit and Hindi word for protective armor) is an open-source, local-first application security command-line tool. It audits repositories for hardcoded credentials, static code vulnerabilities in Python, known security issues in dependencies, and common infrastructure misconfigurations.
 
-Modern development moves fast, but security tooling often introduces friction, privacy risks, or opaque cloud dependencies. Kavachly combines static application security testing (SAST), secrets scanning, software composition analysis (SCA), and misconfiguration checks into a single, high-performance binary that runs 100% offline.
-
-### Core Philosophy
-
-1. **Developer Privacy & Zero Telemetry:** No analytics, no phone-homes, and zero outbound network calls required. All audit engines run entirely on your local workstation.
-2. **Safe Scanning of Untrusted Repositories:** Security tools frequently audit third-party, cloned, or untrusted repositories. Kavachly treats scanned code as *adversarial input*: it strictly avoids executing build scripts (`npm install`, `setup.py`), isolates untrusted repository configuration (`.kavachly.yaml`), enforces anti-symlink containment boundaries, skips oversized or binary files, and protects against ReDoS.
-3. **Approval-Based Remediation:** Automated fixes never mutate your files silently. Proposed patches display syntax-colored unified diffs and require explicit interactive confirmation (`[y/N]`) with automatic `.kavachly.bak` snapshot backups, atomic file replacement, and permission preservation.
+Kavachly runs entirely on your local computer or inside your CI/CD pipelines. It does not send source code, configuration files, or credentials to external clouds or third-party servers.
 
 ---
 
-## 🚀 Quick Start
+## Why Kavachly?
 
-### Installation
+Securing software early should be fast, private, and safe:
+
+* **Local-first and zero telemetry:** Scans run entirely offline. Your source code, secret keys, and scan reports never leave your machine.
+* **Safe auditing of untrusted code:** Security tools frequently scan third-party code, open-source forks, or unfamiliar repositories. Kavachly treats scanned code as untrusted input. It never executes build scripts (`setup.py`, `npm install`), ignores untrusted repository configurations by default, enforces path boundary guards, and skips binary or oversized files.
+* **Approval-based remediation:** Automated fixes are never applied silently. Kavachly shows syntax-highlighted unified diffs, asks for explicit confirmation before changing any file, creates safety backups (`.kavachly.bak`), pre-checks syntax, and preserves original file permissions.
+
+---
+
+## Key Features
+
+* **Secret Detection:** Scans text files and configuration files for exposed credentials, including AWS access keys, GitHub personal access tokens, Slack webhook URLs, OpenAI keys, multiline PEM private keys, and JSON Web Tokens (JWTs). Generic high-entropy secrets are validated using Shannon entropy calculations. Discovered secrets are masked immediately across all outputs.
+* **Python Static Analysis (SAST):** Inspects Python source code using pure Abstract Syntax Tree (AST) parsing without executing the code. Detects command injection (`shell=True`, `os.system`), insecure deserialization (`pickle`, unsafe `yaml.load`), dangerous dynamic evaluation (`eval`, `exec`), weak cryptographic hashes (`md5`, `sha1`), web framework debug flags, and disabled SSL/TLS certificate verification.
+* **Dependency Checking (SCA):** Inspects dependency manifests (`requirements.txt` for Python, `package-lock.json` for Node.js) against an offline vulnerability database. Flags exact vulnerable versions, unpinned packages, and version ranges that overlap with known vulnerable versions. Explicitly reports unsupported manifests (`poetry.lock`, `Cargo.lock`, `go.mod`).
+* **Security Misconfiguration Checks:** Identifies Dockerfiles that run containers as root without a non-root `USER` instruction, as well as cleartext `http://` URLs in code and configuration files.
+* **Technology & Ecosystem Detection:** Automatically discovers project programming languages, supported and unsupported dependency lockfiles, Docker setups, and CI/CD pipeline definitions.
+* **Approval-Based Code Remediation:** Interactively previews unified diffs and applies verified code fixes for common vulnerabilities, including command injection, unsafe YAML loading, weak hashing, and disabled TLS verification.
+* **Multi-Format Reporting:** Generates color-coded terminal tables, structured JSON files, OASIS SARIF 2.1.0 reports for GitHub Code Scanning, and injection-safe Markdown summaries.
+* **Optional Local AI Explanations:** Provides educational vulnerability explanations and remediation advice. Uses deterministic offline text by default, with optional support for querying a local loopback model on your workstation without cloud dependencies.
+
+---
+
+## Feature Support and Limitations
+
+| Security Domain | Status in v0.1.0 | Detection Mechanism | Implementation Scope & Limitations |
+| :--- | :--- | :--- | :--- |
+| **Hardcoded Secrets** | Implemented | Curated regex patterns & Shannon entropy (>4.2 bits/char) | Detects AWS keys, GitHub tokens, Slack webhooks, OpenAI keys, PEM keys, JWTs, and generic high-entropy assignments. Custom low-entropy strings are not detected. |
+| **Python SAST** | Implemented | Pure Python Abstract Syntax Tree (AST) analysis | Detects command injection, insecure deserialization, dynamic code evaluation, weak hashes, debug modes, and disabled TLS. Limited to Python files; does not track taint flows across multiple modules. |
+| **Dependency Checking (SCA)** | Partially Implemented | Static manifest parsing against offline advisory records | Evaluates `requirements.txt` (including version ranges) and `package-lock.json`. Uses an embedded offline database of 8 curated high-impact advisories. Does not replace live vulnerability feeds. Unsupported lockfiles are reported as unsupported. |
+| **Security Misconfiguration** | Implemented | Static pattern heuristics | Detects missing `USER` declarations in Dockerfiles and cleartext `http://` URLs in code and configurations. Does not scan cloud infrastructure (Terraform, Kubernetes). |
+| **Technology Detection** | Implemented | File extension and manifest presence heuristics | Identifies programming languages, dependency lockfiles, Docker containers, and CI/CD workflows. |
+| **Automated Remediation** | Implemented | Rule-based code rewrite recipes with AST pre-validation | Automated fixes available for 5 specific patterns (`subprocess shell=False`, `yaml.safe_load`, `hashlib.sha256`, `debug=False`, `verify=True`). Other findings require manual code changes. |
+| **Reporting & Export** | Implemented | Terminal tables, JSON, SARIF 2.1.0, Markdown | Full schema compliance. Markdown output uses dynamic code fence lengths to prevent breakout injection. |
+| **Local AI Explanations** | Implemented | Optional local loopback LLM with offline fallback | Connects strictly to a local loopback service on port 11434. Uses deterministic offline text when AI is disabled or unreachable. External cloud APIs are rejected. |
+
+---
+
+## How Kavachly Works
+
+```text
+Target Directory or File
+           │
+           ▼
+┌──────────────────────────────────────┐
+│       1. Hardened Walker             │
+│  - Traversal & symlink boundary guard│
+│  - Skip binary and oversized files   │
+│  - Prune VCS and vendor directories  │
+└──────────────────┬───────────────────┘
+                   │
+                   ▼
+┌──────────────────────────────────────┐
+│       2. Safe Config Loader          │
+│  - Isolates untrusted repo configs   │
+│  - Locks security rules and AI paths │
+└──────────────────┬───────────────────┘
+                   │
+                   ▼
+┌──────────────────────────────────────┐
+│       3. Security Audit Engine       │
+│  ├── Secrets Scanner (Regex/Entropy) │
+│  ├── SAST Scanner (Python AST)       │
+│  ├── SCA Scanner (Lockfile Parsing)  │
+│  └── Misconfig Scanner (Heuristics)  │
+└──────────────────┬───────────────────┘
+                   │
+                   ▼
+┌──────────────────────────────────────┐
+│       4. Normalizer & Reporter       │
+│  - Deduplicates findings             │
+│  - Masks sensitive credentials       │
+│  - Outputs Table, JSON, SARIF, or MD │
+└──────────────────┬───────────────────┘
+                   │
+                   ▼
+┌──────────────────────────────────────┐
+│       5. Remediation Engine          │
+│  - Interactive [y/N] diff preview    │
+│  - AST syntax pre-validation         │
+│  - .kavachly.bak safety backups      │
+│  - Atomic write & permission restore │
+└──────────────────────────────────────┘
+```
+
+1. **Hardened Walker:** Safely collects files in the target directory while ignoring `.git`, `node_modules`, and `.venv`. Files larger than 5 MB, binary files, and symlinks pointing outside the repository root are safely skipped.
+2. **Safe Configuration Loader:** Checks for configuration. Untrusted `.kavachly.yaml` files inside the scanned repository are ignored by default so malicious projects cannot suppress rules or redirect endpoints.
+3. **Audit Engine:** Runs the Secret, SAST, SCA, and Misconfiguration scanners against the collected files.
+4. **Normalizer & Reporter:** Deduplicates findings, masks sensitive tokens, and outputs results in your chosen format.
+5. **Remediation Engine:** When requested, presents unified diffs for auto-fixable issues, asks for approval, creates backups, pre-validates syntax, and atomically applies verified fixes.
+
+---
+
+## Requirements
+
+* **Python:** Python 3.11, 3.12, or 3.13.
+* **Operating System:** Linux, macOS, or Windows.
+* **Dependencies:** `click`, `rich`, `packaging`, and `pyyaml` (automatically installed).
+* **Optional:** Git (for environment health checks in `kavachly doctor`).
+
+---
+
+## Installation
+
+### From Source (All Platforms)
+
+Clone the repository and install Kavachly:
 
 ```bash
-# Install from source
+# Clone the repository
 git clone https://github.com/Aayu126/-kavachly.git
-cd kavachly
-pip install .
+cd -kavachly
 
-# Or install in editable mode for local development
+# Create and activate a virtual environment
+# On Linux/macOS:
+python3 -m venv .venv
+source .venv/bin/activate
+
+# On Windows (PowerShell):
+python -m venv .venv
+.venv\Scripts\Activate.ps1
+
+# Install Kavachly
+pip install .
+```
+
+### For Development
+
+To install Kavachly in editable mode with development and testing dependencies:
+
+```bash
 pip install -e ".[dev]"
 ```
 
-### Basic Commands
+Verify that the installation succeeded:
 
 ```bash
-# 1. Audit the current repository
-kavachly scan
-
-# 2. Audit a specific project directory with table output
-kavachly scan /path/to/project
-
-# 3. Export a standard SARIF 2.1.0 report for GitHub Code Scanning
-kavachly scan . --format sarif --output results.sarif
-
-# 4. Enforce a CI/CD build gate (exit code 1 on HIGH or CRITICAL issues)
-kavachly scan . --fail-on HIGH
-
-# 5. Run diagnostic health checks on your environment and scanners
-kavachly doctor
-
-# 6. Detect project frameworks, language ecosystems, and dependency lockfiles
-kavachly detect .
-
-# 7. View the complete catalog of 27 registered security rules and CWEs
-kavachly rules
-
-# 8. Explain a vulnerability rule and get remediation advice
-kavachly explain SAST-001
-
-# 9. Interactively review and apply safe, verified code fixes
-kavachly fix
+kavachly --version
 ```
 
 ---
 
-## 📊 Example Scan Output
+## Quick Start
 
-When you run `kavachly scan`, findings are displayed in structured, color-coded terminal panels with clear line locations, confidence scores, CWE classifications, and redacted code snippets:
+Run these commands to start auditing right away:
+
+```bash
+# Audit the current directory
+kavachly scan
+
+# Audit a specific folder
+kavachly scan path/to/project
+
+# View the full catalog of registered security rules
+kavachly rules
+
+# Run diagnostic health checks on your installation
+kavachly doctor
+
+# Detect languages, frameworks, and lockfiles
+kavachly detect
+
+# Preview automated fixes without changing any files
+kavachly fix --dry-run
+```
+
+---
+
+## CLI Commands and Examples
+
+### 1. `kavachly scan`
+
+Audits a local directory or file for security findings.
+
+```bash
+# Audit with default settings (table output, report LOW severity and above)
+kavachly scan
+
+# Report only HIGH and CRITICAL severity issues
+kavachly scan . --severity HIGH
+
+# Export a SARIF 2.1.0 report for GitHub Code Scanning
+kavachly scan . --format sarif --output results.sarif
+
+# Export a structured JSON report
+kavachly scan . --format json --output report.json
+
+# Export a human-readable Markdown report
+kavachly scan . --format markdown --output report.md
+
+# Enforce a CI quality gate: exit with code 1 if HIGH or CRITICAL issues exist
+kavachly scan . --fail-on HIGH
+
+# Audit and interactively prompt to apply verified code fixes
+kavachly scan . --fix
+
+# Load a trusted custom configuration file
+kavachly scan . --config my-trusted-config.yaml
+```
+
+**Options for `scan`:**
+
+* `-s, --severity [CRITICAL|HIGH|MEDIUM|LOW|INFO]`: Minimum severity threshold to report (default: `LOW`).
+* `-f, --format [table|json|sarif|markdown]`: Report format (default: `table`).
+* `-o, --output FILE`: File path to write the report output.
+* `--fail-on [CRITICAL|HIGH|MEDIUM|LOW|NONE]`: Exit with code 1 if issues at or above this severity are found (default: `HIGH`).
+* `-c, --config FILE`: Path to a trusted `.kavachly.yaml` configuration file.
+* `--allow-repo-config`: Allow loading repository-level configuration (security controls remain locked).
+* `--fix`: Interactively prompt to apply verified remediations.
+
+---
+
+### 2. `kavachly detect`
+
+Analyzes and displays detected programming languages, dependency lockfiles, Docker usage, and CI/CD workflows:
+
+```bash
+kavachly detect
+kavachly detect path/to/project
+```
+
+---
+
+### 3. `kavachly rules`
+
+Lists all 27 registered security rules, their categories, default severities, titles, and CWE classifications:
+
+```bash
+kavachly rules
+```
+
+---
+
+### 4. `kavachly doctor`
+
+Runs an automated diagnostic health check on your environment, verifying Python runtime version, Git binary availability, scanner components, advisory database records, and filesystem read/write permissions:
+
+```bash
+kavachly doctor
+```
+
+---
+
+### 5. `kavachly explain`
+
+Provides a clear, educational explanation of a specific rule ID, describing the risk, potential impact, and recommended remediation:
+
+```bash
+# View deterministic explanation for command injection
+kavachly explain SAST-001
+
+# View deterministic explanation for hardcoded AWS keys
+kavachly explain SEC-001
+
+# Optionally request extended advice from a local loopback model (if running)
+kavachly explain SAST-001 --ai
+```
+
+---
+
+### 6. `kavachly fix`
+
+Previews and applies verified, rule-based code fixes with safety guarantees:
+
+```bash
+# Preview proposed diffs without modifying files
+kavachly fix --dry-run
+
+# Interactively review each proposed fix with [y/N] prompts
+kavachly fix
+
+# Apply all validated fixes non-interactively (useful for CI/CD)
+kavachly fix --yes
+```
+
+---
+
+## Example Scan Output
+
+Below is an example of the terminal output generated when auditing a vulnerable project:
 
 ```text
 Target: /workspace/sample-app
 Threshold: LOW | Fail-On: HIGH
 
 Scan Completed: /workspace/sample-app
-Duration: 0.284s | Files Scanned: 42
+Duration: 0.117s | Files: 4
 
-┌─────────── HIGH  Command Injection via Shell Execution (SAST-001) ───────────┐
-│ File: app/routes.py:34                                                        │
-│ Category: SAST | Confidence: HIGH | CWE: CWE-78                               │
-│ Direct shell execution via subprocess(shell=True) allows arbitrary command    │
-│ execution if untrusted input is interpolated.                                 │
-│                                                                               │
-│ subprocess.run(f"ping {host}", shell=True)                                    │
-└───────────────────────────────────────────────────────────────────────────────┘
+┌─  CRITICAL  Arbitrary Code Execution via Insecure Deserialization (pickle) ─┐
+│ File: app.py:20                                                             │
+│ Category: SAST | Confidence: HIGH | CWE: CWE-502                            │
+│ pickle deserialization allows arbitrary code execution if serialized data   │
+│ is untrusted.                                                               │
+│                                                                             │
+│ pickle.loads(serialized_data)                                               │
+│                                                                             │
+│ Suggested Fix: Replace pickle with json.loads() or a hardened schema        │
+│ validator.                                                                  │
+└─────────────────────────────────────────────────────────────────────────────┘
+┌──────────────  CRITICAL  AWS Access Key ID Exposed (SEC-001) ───────────────┐
+│ File: secrets.env:2                                                         │
+│ Category: SECRETS | Confidence: HIGH | CWE: CWE-798                         │
+│ Identified hardcoded AWS Access Key ID (AKIA format). (Masked:              │
+│ AKIA************MPLE)                                                       │
+│                                                                             │
+│ AWS_KEY=AKIA************MPLE                                                │
+└─────────────────────────────────────────────────────────────────────────────┘
+┌───────  HIGH  Command Injection via subprocess shell=True (SAST-001) ───────┐
+│ File: app.py:14                                                             │
+│ Category: SAST | Confidence: HIGH | CWE: CWE-78                             │
+│ Invocation of subprocess.run with shell=True enables command injection when │
+│ untrusted input is passed.                                                  │
+│                                                                             │
+│ subprocess.run(f"echo {command_input}", shell=True)                         │
+│                                                                             │
+│ Suggested Fix: Change shell=True to shell=False and split commands into     │
+│ argument arrays.                                                            │
+└─────────────────────────────────────────────────────────────────────────────┘
+┌─  HIGH  Vulnerable Dependency: requests (2.28.1) - CVE-2023-32681 (SCA) ────┐
+│ File: requirements.txt:1                                                    │
+│ Category: SCA | Confidence: HIGH | CWE: CWE-1395                            │
+│ Sensitive Header Leak in Requests via HTTP Redirect                         │
+│ requests < 2.31.0 leaks Proxy-Authorization headers on cross-origin         │
+│ redirects.                                                                  │
+│                                                                             │
+│ requests 2.28.1                                                             │
+│                                                                             │
+│ Suggested Fix: Upgrade package 'requests' to safe version '2.31.0' or       │
+│ newer.                                                                      │
+└─────────────────────────────────────────────────────────────────────────────┘
+┌─────────  MEDIUM  Dockerfile Running Container as Root (MISC-001) ──────────┐
+│ File: Dockerfile:1                                                          │
+│ Category: MISCONFIG | Confidence: MEDIUM | CWE: CWE-250                     │
+│ Dockerfile does not specify a non-root USER instruction. The container will │
+│ run with root privileges.                                                   │
+│                                                                             │
+│ FROM python:3.11-slim                                                       │
+└─────────────────────────────────────────────────────────────────────────────┘
 
-┌───────────── CRITICAL  AWS Access Key ID Detected (SEC-001) ─────────────────┐
-│ File: config/aws.py:12                                                        │
-│ Category: SECRETS | Confidence: HIGH | CWE: CWE-798                           │
-│ Hardcoded cloud provider credential found. Leaked keys can lead to full       │
-│ cloud infrastructure compromise.                                              │
-│                                                                               │
-│ AWS_KEY = "AKIA************"                                                  │
-└───────────────────────────────────────────────────────────────────────────────┘
-
-┌───────────── HIGH  Vulnerable Dependency: requests (SCA-CVE-2023-32681) ──────┐
-│ File: requirements.txt:4                                                      │
-│ Category: SCA | Confidence: HIGH | CWE: CWE-1395                              │
-│ requests < 2.31.0 leaks Proxy-Authorization headers on cross-origin redirects.│
-│                                                                               │
-│ requests==2.28.1                                                              │
-└───────────────────────────────────────────────────────────────────────────────┘
-
-                      Security Audit Summary
-┌────────────────┬────────────────┬───────────────────────────────┐
-│ Severity       │ Findings Count │ Quality Gate Status           │
-├────────────────┼────────────────┼───────────────────────────────┤
-│  CRITICAL      │              1 │ ✘ FAIL (Threshold: HIGH)      │
-│  HIGH          │              2 │ ✘ FAIL                        │
-│  MEDIUM        │              0 │ ✔ PASS                        │
-│  LOW           │              0 │ ✔ PASS                        │
-├────────────────┼────────────────┼───────────────────────────────┤
-│ Total Findings │              3 │ Action Required               │
-└────────────────┴────────────────┴───────────────────────────────┘
+      Security Audit Summary
+┌────────────────┬────────────────┐
+│ Severity       │ Findings Count │
+├────────────────┼────────────────┤
+│  CRITICAL      │              2 │
+│  HIGH          │              6 │
+│  MEDIUM        │              2 │
+│ Total Findings │             10 │
+└────────────────┴────────────────┘
 ```
 
 ---
 
-## 🔍 Features & Scope in v0.1.0
+## Supported Reports and Output Formats
 
-| Engine | Detection Mechanisms | Covered Patterns / Targets | Real-World Status |
-| :--- | :--- | :--- | :--- |
-| **Secrets Scanner** | Shannon entropy analysis, regex pattern matching, multiline PEM scrubbing, automatic secret redaction | AWS Keys (`AKIA...`), GitHub PATs, Slack Webhooks, OpenAI Keys, PEM Private Keys (RSA/EC/DSA/PKCS#8), JWTs, Generic API Keys | **Implemented** (Curated for high-impact tokens; low-entropy custom strings require entropy tuning) |
-| **SAST Scanner** | Pure Python AST parsing and syntax tree inspection without code execution | Command Injection (`shell=True`, `os.system`), Insecure Deserialization (`pickle`, PyYAML `yaml.load`), Dynamic Execution (`eval`, `exec`), Weak Hashes (MD5/SHA-1), Web Debug Mode (`debug=True`), Disabled TLS (`verify=False`) | **Implemented** (AST context-aware for Python code) |
-| **SCA Scanner** | Static dependency manifest parsing against offline vulnerability advisories with version range overlap detection | Python (`requirements.txt`), Node.js (`package-lock.json`) | **Partially Implemented (Curated Offline Subset):** Includes 8 high-impact advisories (requests, urllib3, flask, jinja2, cryptography, lodash, axios, jsonwebtoken). Does NOT replace live NVD feeds. Unsupported manifests (`poetry.lock`, `Cargo.lock`) are explicitly reported. |
-| **Misconfiguration** | Static pattern heuristics for infrastructure and environment hygiene | Dockerfile running as root (`USER` missing), cleartext HTTP endpoints | **Implemented** |
-| **Remediation Engine** | Interactive patch application with unified diffs, AST pre-validation, atomic replace, and permission preservation | Command injection fixes, PyYAML safe loader replacement, TLS verification reenabling | **Implemented** |
+Kavachly supports four output formats:
+
+* **Terminal Table (`--format table`):** Colored terminal cards displaying finding location, confidence, severity, CWE tag, and masked code snippet. Untrusted text is escaped against terminal markup injection.
+* **JSON (`--format json`):** Machine-readable format containing full scan statistics, tool version, and structured finding dictionaries.
+* **SARIF (`--format sarif`):** Standard OASIS Static Analysis Results Interchange Format (SARIF 2.1.0). Fully compatible with GitHub Code Scanning alerts.
+* **Markdown (`--format markdown`):** Formatted summary tables and finding details. Code snippets use dynamically expanding fences (` ```` `) to prevent breakout formatting issues.
+
+### GitHub Code Scanning Integration
+
+To upload Kavachly results directly to GitHub Security Alerts:
+
+```yaml
+name: Security Audit
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+permissions:
+  contents: read
+  security-events: write
+
+jobs:
+  audit:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+
+      - name: Install Kavachly
+        run: pip install kavachly
+
+      - name: Run Security Audit
+        run: kavachly scan . --format sarif --output kavachly-results.sarif --fail-on HIGH
+
+      - name: Upload to GitHub Code Scanning
+        uses: github/codeql-action/upload-sarif@v3
+        if: always()
+        with:
+          sarif_file: kavachly-results.sarif
+          category: kavachly-scanner
+```
 
 ---
 
-## 🛡️ Security Coverage & Limitations Matrix
+## Optional Local AI Explanation Feature
 
-A high-level summary across standard application security domains:
+Kavachly operates **100% offline** by default without any AI requirement, network connection, or external service.
 
-| # | Vulnerability Category | Status in v0.1.0 | Rule IDs / Heuristics |
-| :- | :--- | :--- | :--- |
-| 1 | Hardcoded Secrets & API Keys | **Implemented** | `SEC-001` to `SEC-008` |
-| 2 | Command Injection | **Implemented** | `SAST-001`, `SAST-002` |
-| 3 | Insecure Deserialization | **Implemented** | `SAST-003`, `SAST-004` |
-| 4 | Dangerous Dynamic Code Execution | **Implemented** | `SAST-005` (`eval`, `exec`) |
-| 5 | Weak Cryptographic Hashes | **Implemented** | `SAST-006` (`md5`, `sha1`) |
-| 6 | Disabled SSL/TLS Verification | **Implemented** | `SAST-008` (`verify=False`) |
-| 7 | Container Running as Root | **Implemented** | `MISC-001` (Dockerfile `USER`) |
-| 8 | Cleartext HTTP Transmission | **Implemented** | `MISC-002` (Plain HTTP URLs) |
-| 9 | Software Composition Analysis | **Partially Implemented** | `SCA-CVE-*` (8 offline advisories) |
-| 10 | SQL Injection | **Planned (v0.2.0)** | AST taint analysis planned |
-| 11 | Cross-Site Scripting (XSS) | **Planned (v0.2.0)** | Template escaping checks planned |
-| 12 | Path Traversal in App Code | **Planned (v0.2.0)** | AST filesystem taint tracking planned |
-| 13 | Server-Side Request Forgery | **Partially Implemented** | Known library CVEs (`SCA-CVE-2024-39338`) |
-| 14 | Sensitive Config in Repositories | **Implemented** | `SEC-001`–`SEC-008`, `MISC-002` |
-| 15 | Web Framework Debug Mode | **Implemented** | `SAST-007` (Flask/Django `debug=True`) |
-| 16 | Server-Side Template Injection (SSTI) | **Partially Implemented** | `SCA-CVE-2024-22195` (Jinja2 offline advisory) |
-| 17–30 | Advanced runtime & business logic checks | **Planned / Manual Review** | See comprehensive matrix |
-
-*For full details on detection boundaries, assumptions, and unsupported domains, read the complete [Supported Checks Matrix](docs/SUPPORTED_CHECKS.md).*
-
----
-
-> [!IMPORTANT]
-> **Disclaimer & Scope of Static Auditing:**
-> Kavachly is a static analysis and security auditing tool designed to identify common security defects, exposed credentials, and known vulnerable dependencies early in the development lifecycle. **Kavachly does NOT replace professional manual penetration testing, concolic execution, runtime vulnerability monitoring, or architectural threat modeling.** Static analysis cannot detect business logic flaws, complex multi-step authorization bypasses, or zero-day vulnerabilities in uncataloged software.
-
----
-
-## 🛠️ Approval-Based Remediation
-
-Kavachly includes automated fix recipes for common vulnerabilities. To protect developers, fixes follow strict security constraints:
-
-1. **Visual Diff Inspection:** Displays unified diffs with before/after lines.
-2. **Interactive Confirmation:** Always prompts `[y/N]` before modifying any file.
-3. **Safety Snapshots:** Creates `.kavachly.bak` backups before modifying files.
-4. **Atomic Writes:** Uses temporary files with atomic rename (`os.replace`) to avoid corruption.
-5. **Permission Preservation (KAV-SEC-12):** Captures and preserves original file permission bits (`chmod`).
-6. **Pre-Validation:** Parses modified files with `ast.parse()` to guarantee no syntax errors are introduced.
-7. **Path Traversal Defense (KAV-SEC-03):** Strictly restricts file modifications to within the authorized scan root.
+If you have a local large language model service running on your machine (such as a local Ollama server running `llama3.2` on port 11434), you can optionally pass the `--ai` flag to `kavachly explain` for extended advice:
 
 ```bash
-# Preview diffs without applying any changes
-kavachly fix --dry-run
-
-# Interactive remediation
-kavachly fix
-
-# Non-interactive mode (for automated pipelines)
-kavachly fix --yes
+kavachly explain SAST-001 --ai
 ```
 
----
+### Security & Privacy Protections for AI Requests
 
-## 🤖 Optional Local AI Integration
+When the `--ai` flag is enabled:
 
-Kavachly is **100% functional without an AI API key or network access**. When optional AI explanations are enabled (`--ai`):
-
-* Connects strictly to a **local loopback Ollama instance** (`http://127.0.0.1:11434`).
-* Enforces loopback connection pinning to eliminate DNS rebinding attacks.
-* Disables ambient proxy routing (`urllib.request.ProxyHandler({})`) to prevent proxy interception.
-* Disallows HTTP redirects (`NoRedirectHandler`) and rejects cloud metadata IP addresses (`169.254.169.254`, `fd00:ec2::254`).
-* Sanitizes snippets and masks all credentials **before** prompt generation.
-* Falls back seamlessly to curated deterministic explanations if the local LLM is offline.
-
----
-
-## 📚 Security & Architectural Documentation
-
-* [Threat Model](docs/THREAT_MODEL.md) — STRIDE analysis and defense against hostile repository attacks.
-* [Security Policy](SECURITY.md) — Vulnerability reporting and patch timelines.
-* [Privacy Guarantee](PRIVACY.md) — Zero telemetry commitment and local-first data protection.
-* [Supported Checks Matrix](docs/SUPPORTED_CHECKS.md) — Status across 30 application security domains.
-* [Learning Guide](docs/LEARNING_GUIDE.md) — Educational guide on AST security analysis and audit lessons learned.
-* [Architecture Guide](docs/ARCHITECTURE.md) — Technical component design and boundaries.
-* [Contributing Guide](CONTRIBUTING.md) — Guidelines for contributing code, tests, and new security rules.
-* [Changelog](CHANGELOG.md) — Release notes and version history.
+* **Strict loopback isolation:** Kavachly only connects to local loopback addresses (`127.0.0.1` or `::1`). External cloud endpoints are rejected.
+* **DNS rebinding defense:** Hostnames are resolved and connection sockets are pinned to the verified loopback IP address.
+* **Ambient proxy bypass:** System environment proxies (`HTTP_PROXY`, `ALL_PROXY`) are explicitly bypassed to prevent local prompts from being routed through external network proxies.
+* **No redirects:** HTTP redirects are blocked using a strict redirect rejection handler.
+* **Pre-prompt secret redaction:** All detected secrets and credentials are automatically masked *before* prompt generation.
+* **Prompt injection containment:** Untrusted code snippets are wrapped in strict delimiters so malicious code comments cannot hijack the explanation request.
+* **Safe fallback:** If the local model is offline or unreachable, Kavachly falls back instantly to its built-in deterministic explanations without raising errors.
 
 ---
 
-## 🤝 Contributing
+## Security and Privacy Principles
 
-We welcome community contributions! Please read our [Contributing Guide](CONTRIBUTING.md) before submitting pull requests.
-
-For security vulnerabilities in Kavachly itself, please refer to our [Security Policy](SECURITY.md) and use responsible disclosure.
+1. **Zero Telemetry:** Kavachly contains no analytics, phone-home mechanisms, or tracking beacons. Audits run purely on your local machine.
+2. **Untrusted Code Safety:** Kavachly analyzes source code statically. It never runs package install hooks, build files, or shell commands from scanned code.
+3. **Secret Redaction:** Discovered secrets are masked immediately upon detection. Plaintext credentials are never saved in reports, output on the terminal, or transmitted across local sockets.
+4. **Approval for File Changes:** Auto-fix commands never modify code silently. They require interactive confirmation (`[y/N]`), validate syntax with `ast.parse()`, create local backups, and preserve file permissions.
+5. **Path Boundary Containment:** Filesystem operations are constrained to the target directory. Symlinks resolving outside the repository root are safely skipped.
 
 ---
 
-## 📄 License
+## Current Limitations
 
-Licensed under the [Apache License, Version 2.0](LICENSE).
+Kavachly adheres to transparent disclosure of what it can and cannot detect:
+
+* **AST Language Scope:** Abstract Syntax Tree scanning in v0.1.0 is implemented for Python. Non-Python files are inspected for secrets, cleartext HTTP, and Docker configurations, but not AST-level logic.
+* **Curated Offline SCA:** The embedded dependency vulnerability database contains 8 high-impact advisories for common libraries (`requests`, `urllib3`, `flask`, `jinja2`, `cryptography`, `lodash`, `axios`, `jsonwebtoken`). It is designed as an offline demonstration subset and does not replace live vulnerability databases (such as NVD or OSV). Dependencies not in this set are not guaranteed secure.
+* **Manifest Coverage:** Dependency scanning currently supports Python `requirements.txt` and Node.js `package-lock.json`. Other lockfiles (`poetry.lock`, `Cargo.lock`, `go.mod`) are detected and reported as unsupported.
+* **Static Analysis Scope:** Static analysis cannot detect runtime-only business logic flaws, complex multi-step authorization bypasses, or unknown zero-day vulnerabilities in third-party libraries.
+* **Auto-Fix Coverage:** Automated remediation is available for 5 specific patterns. Other findings require manual code changes.
+* **Windows Symlinks:** On Windows, creating symlinks for testing requires Developer Mode or administrator privileges. In unprivileged environments, symlink creation tests are skipped cleanly.
+
+For a full breakdown of coverage across 30 application security domains, read the [Supported Checks Matrix](docs/SUPPORTED_CHECKS.md).
+
+---
+
+## Roadmap
+
+Planned enhancements for future releases:
+
+* **Additional Dependency Parsers:** Native support for `poetry.lock`, `Pipfile.lock`, `Cargo.lock`, and `go.mod`.
+* **Extended Python SAST:** Detection of unparameterized SQL queries (SQL injection taint analysis) and server-side template injection (SSTI).
+* **Cross-Language AST Scanning:** Static syntax analysis for JavaScript and TypeScript code.
+* **Extended Remediation Recipes:** Auto-fix recipes for weak cryptographic algorithms and container configuration improvements.
+* **Advisory Database Updates:** Expanded offline advisory catalogs with periodic updates.
+
+---
+
+## Contributing
+
+Contributions are welcome! Please read our [Contributing Guide](CONTRIBUTING.md) for information on:
+
+* Setting up your local development environment.
+* Running tests and code checks.
+* Adding new SAST, Secret, or Misconfiguration rules.
+* Code of conduct and pull request requirements.
+
+---
+
+## Security Vulnerability Reporting
+
+If you find a security vulnerability in Kavachly itself, please do not open a public issue. Follow our responsible disclosure process in [SECURITY.md](SECURITY.md) and report it via [GitHub Private Vulnerability Reporting](https://github.com/Aayu126/-kavachly/security/advisories/new).
+
+---
+
+## License
+
+Kavachly is licensed under the [Apache License, Version 2.0](LICENSE).
