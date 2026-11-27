@@ -112,7 +112,7 @@
 
     <!-- Line 2: Scanner Initialization -->
     <g class="stage-scan" transform="translate(0, 28)">
-      <text x="0" y="0" fill="#94a3b8">[dim]🛡️  Kavachly v0.1.0 • Local-First Application Security Auditing CLI[/dim]</text>
+      <text x="0" y="0" fill="#94a3b8">[dim]🛡️  Kavachly • Local-First Application Security Auditing CLI[/dim]</text>
       <text x="0" y="22" fill="#64748b">Target: <tspan fill="#f1f5f9">/workspace/sample-app</tspan> | Threshold: <tspan fill="#38ef7d">LOW</tspan> | Quality Gate: <tspan fill="#ff5f56">HIGH</tspan></text>
       <!-- Progress Bar -->
       <text x="0" y="44" fill="#64748b">Auditing files: <tspan fill="#00f2fe">[████████████████████████████████████████]</tspan> <tspan fill="#38ef7d">100%</tspan> (42 files, 0.117s)</text>

@@ -4,13 +4,23 @@
   <img src="assets/kavachly-banner.svg" alt="Kavachly — Build Fast. Secure Smarter." width="100%">
 </p>
 
-> Build Fast. Secure Smarter.
-> Open-Source, Local-First Application Security Auditing CLI
+<p align="center">
+  <strong>Build Fast. Secure Smarter.</strong><br>
+  <em>Open-Source, Local-First Application Security Auditing CLI</em>
+</p>
 
-[![CI](https://github.com/Aayu126/-kavachly/actions/workflows/ci.yml/badge.svg)](https://github.com/Aayu126/-kavachly/actions/workflows/ci.yml)
-[![Security Self-Audit](https://github.com/Aayu126/-kavachly/actions/workflows/security-audit.yml/badge.svg)](https://github.com/Aayu126/-kavachly/actions/workflows/security-audit.yml)
-[![License: Apache-2.0](https://img.shields.io/badge/License-Apache_2.0-blue.svg)](https://opensource.org/licenses/Apache-2.0)
-[![Python 3.11+](https://img.shields.io/badge/python-3.11+-blue.svg)](https://www.python.org/downloads/)
+<p align="center">
+  <a href="https://github.com/Aayu126/-kavachly/actions/workflows/ci.yml"><img src="https://img.shields.io/github/actions/workflow/status/Aayu126/-kavachly/ci.yml?branch=main&amp;label=CI&amp;logo=githubactions&amp;logoColor=white&amp;style=flat-square" alt="CI"></a>
+  <a href="https://github.com/Aayu126/-kavachly/actions/workflows/security-audit.yml"><img src="https://img.shields.io/github/actions/workflow/status/Aayu126/-kavachly/security-audit.yml?branch=main&amp;label=Security%20Audit&amp;logo=github&amp;logoColor=white&amp;style=flat-square" alt="Security Audit"></a>
+  <a href="https://www.python.org/"><img src="https://img.shields.io/badge/Python-3.11%20%7C%203.12%20%7C%203.13-3776AB?logo=python&amp;logoColor=white&amp;style=flat-square" alt="Python Version"></a>
+  <a href="https://opensource.org/licenses/Apache-2.0"><img src="https://img.shields.io/badge/License-Apache_2.0-blue.svg?logo=apache&amp;logoColor=white&amp;style=flat-square" alt="License"></a>
+  <a href="PRIVACY.md"><img src="https://img.shields.io/badge/Telemetry-Zero%20%28100%25%20Offline%29-brightgreen?logo=shield&amp;logoColor=white&amp;style=flat-square" alt="Zero Telemetry"></a>
+  <a href="https://github.com/Aayu126/-kavachly/stargazers"><img src="https://img.shields.io/github/stars/Aayu126/-kavachly?style=social" alt="GitHub Stars"></a>
+</p>
+
+<p align="center">
+  ⭐ <strong>If you find Kavachly helpful, please consider giving it a star on GitHub — it helps more developers discover local-first security!</strong> ⭐
+</p>
 
 ---
 
@@ -19,6 +29,16 @@
 Kavachly is an open-source, local-first application security command-line tool. It audits repositories for hardcoded credentials, static code vulnerabilities in Python, known security issues in dependencies, and common infrastructure misconfigurations.
 
 Kavachly runs entirely on your local computer or inside your CI/CD pipelines. It does not send source code, configuration files, or credentials to external clouds or third-party servers.
+
+### Supported Ecosystems & Platforms
+
+| Ecosystem / Platform | Scope in Kavachly | Supported Technologies |
+| :--- | :--- | :--- |
+| **Python** | Pure AST Security Scanning & Manifest Audits | <img src="https://img.shields.io/badge/Python-3776AB?style=flat-square&amp;logo=python&amp;logoColor=white" alt="Python"> <img src="https://img.shields.io/badge/pip-3775A9?style=flat-square&amp;logo=pypi&amp;logoColor=white" alt="pip"> |
+| **Node.js** | Static Manifest Parsing (`package-lock.json`) | <img src="https://img.shields.io/badge/Node.js-339933?style=flat-square&amp;logo=nodedotjs&amp;logoColor=white" alt="Node.js"> <img src="https://img.shields.io/badge/npm-CB3837?style=flat-square&amp;logo=npm&amp;logoColor=white" alt="npm"> |
+| **Containers** | Dockerfile Configuration & Non-Root Auditing | <img src="https://img.shields.io/badge/Docker-2496ED?style=flat-square&amp;logo=docker&amp;logoColor=white" alt="Docker"> |
+| **CI / CD** | Automated Quality Gates & SARIF 2.1.0 Alerts | <img src="https://img.shields.io/badge/GitHub_Actions-2088FF?style=flat-square&amp;logo=github-actions&amp;logoColor=white" alt="GitHub Actions"> <img src="https://img.shields.io/badge/GitLab_CI-FC6D26?style=flat-square&amp;logo=gitlab&amp;logoColor=white" alt="GitLab CI"> |
+| **Operating Systems** | Verified Cross-Platform Support | <img src="https://img.shields.io/badge/Linux-FCC624?style=flat-square&amp;logo=linux&amp;logoColor=black" alt="Linux"> <img src="https://img.shields.io/badge/macOS-000000?style=flat-square&amp;logo=apple&amp;logoColor=white" alt="macOS"> <img src="https://img.shields.io/badge/Windows-0078D6?style=flat-square&amp;logo=windows&amp;logoColor=white" alt="Windows"> |
 
 ---
 
