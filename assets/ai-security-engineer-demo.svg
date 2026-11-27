@@ -1,9 +1,9 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 860 490" width="100%" height="100%">
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 900 630" width="100%" height="100%">
   <defs>
     <!-- Background Gradient -->
     <linearGradient id="termBg" x1="0%" y1="0%" x2="0%" y2="100%">
       <stop offset="0%" stop-color="#0b1120"/>
-      <stop offset="100%" stop-color="#070c18"/>
+      <stop offset="100%" stop-color="#060913"/>
     </linearGradient>
 
     <!-- Header Gradient -->
@@ -14,156 +14,169 @@
 
     <!-- Border Glow Gradient -->
     <linearGradient id="termBorder" x1="0%" y1="0%" x2="100%" y2="100%">
-      <stop offset="0%" stop-color="#00f2fe" stop-opacity="0.6"/>
-      <stop offset="50%" stop-color="#1e293b" stop-opacity="0.8"/>
-      <stop offset="100%" stop-color="#38ef7d" stop-opacity="0.6"/>
+      <stop offset="0%" stop-color="#00f2fe" stop-opacity="0.8"/>
+      <stop offset="50%" stop-color="#3b82f6" stop-opacity="0.3"/>
+      <stop offset="100%" stop-color="#38ef7d" stop-opacity="0.8"/>
+    </linearGradient>
+
+    <!-- Code Block Background -->
+    <linearGradient id="codeBg" x1="0%" y1="0%" x2="100%" y2="0%">
+      <stop offset="0%" stop-color="#090d16"/>
+      <stop offset="100%" stop-color="#0c1220"/>
     </linearGradient>
 
     <style>
-      .t-font {
-        font-family: "SF Pro Mono", "Cascadia Code", "Fira Code", Menlo, Monaco, Consolas, "Courier New", monospace;
-        font-size: 13px;
+      .mono {
+        font-family: "SF Pro Mono", "Cascadia Code", "Fira Code", "Roboto Mono", Menlo, Monaco, Consolas, monospace;
       }
-      .cursor {
-        animation: blink 0.8s infinite;
-      }
-      @keyframes blink {
-        0%, 49% { opacity: 1; }
-        50%, 100% { opacity: 0; }
-      }
-
-      /* Animation Stages (Total Loop Duration: 10s) */
-      .stage-cmd {
-        animation: showCmd 10s infinite;
-      }
-      .stage-scan {
-        animation: showScan 10s infinite;
-      }
-      .stage-finding1 {
-        animation: showF1 10s infinite;
-      }
-      .stage-finding2 {
-        animation: showF2 10s infinite;
-      }
-      .stage-finding3 {
-        animation: showF3 10s infinite;
-      }
-      .stage-summary {
-        animation: showSummary 10s infinite;
-      }
-
-      @keyframes showCmd {
-        0% { opacity: 0; }
-        5%, 94% { opacity: 1; }
-        98%, 100% { opacity: 0; }
-      }
-      @keyframes showScan {
-        0%, 14% { opacity: 0; transform: translateY(3px); }
-        18%, 94% { opacity: 1; transform: translateY(0); }
-        98%, 100% { opacity: 0; }
-      }
-      @keyframes showF1 {
-        0%, 26% { opacity: 0; transform: translateY(3px); }
-        30%, 94% { opacity: 1; transform: translateY(0); }
-        98%, 100% { opacity: 0; }
-      }
-      @keyframes showF2 {
-        0%, 40% { opacity: 0; transform: translateY(3px); }
-        44%, 94% { opacity: 1; transform: translateY(0); }
-        98%, 100% { opacity: 0; }
-      }
-      @keyframes showF3 {
-        0%, 54% { opacity: 0; transform: translateY(3px); }
-        58%, 94% { opacity: 1; transform: translateY(0); }
-        98%, 100% { opacity: 0; }
-      }
-      @keyframes showSummary {
-        0%, 68% { opacity: 0; transform: translateY(4px); }
-        72%, 94% { opacity: 1; transform: translateY(0); }
-        98%, 100% { opacity: 0; }
+      .badge-txt {
+        font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+        font-weight: 800;
+        letter-spacing: 0.5px;
       }
     </style>
   </defs>
 
-  <!-- Terminal Frame -->
-  <rect x="2" y="2" width="856" height="486" rx="10" fill="url(#termBg)" stroke="url(#termBorder)" stroke-width="1.8"/>
+  <!-- Terminal Outer Window -->
+  <rect x="2" y="2" width="896" height="626" rx="12" fill="url(#termBg)" stroke="url(#termBorder)" stroke-width="1.8"/>
 
   <!-- Terminal Header Bar -->
-  <rect x="2" y="2" width="856" height="38" rx="10" fill="url(#headerBg)"/>
-  <rect x="2" y="30" width="856" height="10" fill="url(#headerBg)"/>
-  <line x1="2" y1="40" x2="858" y2="40" stroke="#1e293b" stroke-width="1"/>
+  <rect x="2" y="2" width="896" height="42" rx="12" fill="url(#headerBg)"/>
+  <rect x="2" y="32" width="896" height="12" fill="url(#headerBg)"/>
+  <line x1="2" y1="44" x2="898" y2="44" stroke="#1e293b" stroke-width="1"/>
 
   <!-- macOS Window Controls -->
-  <circle cx="22" cy="20" r="6" fill="#ff5f56"/>
-  <circle cx="42" cy="20" r="6" fill="#ffbd2e"/>
-  <circle cx="62" cy="20" r="6" fill="#27c93f"/>
+  <circle cx="24" cy="22" r="6" fill="#ff5f56"/>
+  <circle cx="44" cy="22" r="6" fill="#ffbd2e"/>
+  <circle cx="64" cy="22" r="6" fill="#27c93f"/>
 
   <!-- Window Title -->
-  <text x="430" y="24" text-anchor="middle" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif"
-        font-size="12" font-weight="600" fill="#94a3b8">ai-security-engineer audit — bash — 80x24</text>
+  <text x="450" y="27" text-anchor="middle" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif"
+        font-size="12" font-weight="600" fill="#94a3b8">ai-security-engineer audit — 900x630</text>
 
-  <!-- Terminal Content Area -->
-  <g class="t-font" transform="translate(24, 72)">
-    <!-- Line 1: Command Invocation -->
-    <g class="stage-cmd">
-      <text x="0" y="0" fill="#38ef7d" font-weight="700">auditor@workstation<tspan fill="#64748b">:</tspan><tspan fill="#00f2fe">~/project</tspan><tspan fill="#e2e8f0">$ </tspan><tspan fill="#ffffff" font-weight="600">ai-security-engineer scan . --fail-on HIGH</tspan></text>
-      <rect class="cursor" x="435" y="-12" width="8" height="15" fill="#00f2fe"/>
-    </g>
+  <!-- 1. Command Invocation Prompt -->
+  <text class="mono" x="26" y="74" font-size="13">
+    <tspan fill="#38ef7d" font-weight="700">auditor@workstation</tspan><tspan fill="#64748b">:</tspan><tspan fill="#00f2fe">~/my-project</tspan><tspan fill="#e2e8f0">$ </tspan><tspan fill="#ffffff" font-weight="600">ai-security-engineer scan . --fail-on HIGH</tspan>
+  </text>
 
-    <!-- Line 2: Scanner Initialization -->
-    <g class="stage-scan" transform="translate(0, 28)">
-      <text x="0" y="0" fill="#94a3b8">[dim]🛡️  AI Security Engineer • Local-First Application Security Auditing CLI[/dim]</text>
-      <text x="0" y="22" fill="#64748b">Target: <tspan fill="#f1f5f9">/workspace/sample-app</tspan> | Threshold: <tspan fill="#38ef7d">LOW</tspan> | Quality Gate: <tspan fill="#ff5f56">HIGH</tspan></text>
-      <!-- Progress Bar -->
-      <text x="0" y="44" fill="#64748b">Auditing files: <tspan fill="#00f2fe">[████████████████████████████████████████]</tspan> <tspan fill="#38ef7d">100%</tspan> (42 files, 0.117s)</text>
-    </g>
+  <!-- 2. Scan Status Header -->
+  <text class="mono" x="26" y="98" font-size="12" fill="#94a3b8">
+    <tspan fill="#64748b">Scan Target:</tspan> <tspan fill="#38bdf8">/workspace/sample-app</tspan>
+    <tspan fill="#475569"> │ </tspan>
+    <tspan fill="#64748b">Duration:</tspan> <tspan fill="#f1f5f9">0.117s</tspan>
+    <tspan fill="#475569"> │ </tspan>
+    <tspan fill="#64748b">Files Scanned:</tspan> <tspan fill="#f1f5f9">4</tspan>
+    <tspan fill="#475569"> │ </tspan>
+    <tspan fill="#64748b">Quality Gate:</tspan> <tspan fill="#ef4444" font-weight="700">HIGH</tspan>
+  </text>
 
-    <!-- Finding 1: Deserialization -->
-    <g class="stage-finding1" transform="translate(0, 108)">
-      <rect x="0" y="0" width="808" height="62" rx="6" fill="#131c31" stroke="#ff5f56" stroke-width="1"/>
-      <rect x="12" y="8" width="80" height="18" rx="3" fill="#ff5f56" fill-opacity="0.2"/>
-      <text x="52" y="21" text-anchor="middle" fill="#ff5f56" font-size="10" font-weight="700">CRITICAL</text>
-      <text x="100" y="21" fill="#f8fafc" font-weight="700">Insecure Deserialization via pickle (SAST-003)</text>
-      <text x="730" y="21" fill="#94a3b8" font-size="11">CWE-502</text>
-      <text x="16" y="38" fill="#94a3b8" font-size="11">File: <tspan fill="#00f2fe">app/routes.py:20</tspan> — Insecure pickle deserialization leads to arbitrary remote code execution.</text>
-      <text x="16" y="52" fill="#ef4444" font-size="11">Snippet: <tspan fill="#f1f5f9">pickle.loads(serialized_payload)</tspan></text>
-    </g>
+  <!-- ==================== FINDING 1: CRITICAL DESERIALIZATION ==================== -->
+  <g transform="translate(24, 114)">
+    <!-- Card Border & Background -->
+    <rect x="0" y="0" width="852" height="114" rx="8" fill="#0f172a" stroke="#dc2626" stroke-width="1.2"/>
 
-    <!-- Finding 2: AWS Key -->
-    <g class="stage-finding2" transform="translate(0, 180)">
-      <rect x="0" y="0" width="808" height="62" rx="6" fill="#131c31" stroke="#ff5f56" stroke-width="1"/>
-      <rect x="12" y="8" width="80" height="18" rx="3" fill="#ff5f56" fill-opacity="0.2"/>
-      <text x="52" y="21" text-anchor="middle" fill="#ff5f56" font-size="10" font-weight="700">CRITICAL</text>
-      <text x="100" y="21" fill="#f8fafc" font-weight="700">Hardcoded AWS Access Key ID Exposed (SEC-001)</text>
-      <text x="730" y="21" fill="#94a3b8" font-size="11">CWE-798</text>
-      <text x="16" y="38" fill="#94a3b8" font-size="11">File: <tspan fill="#00f2fe">config/aws.py:12</tspan> — Live cloud credential exposed in source code (automatically masked).</text>
-      <text x="16" y="52" fill="#38ef7d" font-size="11">Snippet: <tspan fill="#f1f5f9">AWS_KEY = "AKIA************MPLE"</tspan></text>
-    </g>
+    <!-- Header Badge & Title -->
+    <rect x="14" y="10" width="88" height="20" rx="4" fill="#dc2626"/>
+    <text class="badge-txt" x="58" y="24" text-anchor="middle" fill="#ffffff" font-size="11">CRITICAL</text>
+    <text class="mono" x="112" y="25" fill="#f8fafc" font-size="13" font-weight="700">Arbitrary Code Execution via Insecure Deserialization (pickle)</text>
+    <text class="mono" x="836" y="24" text-anchor="end" fill="#64748b" font-size="11">SAST-003 • CWE-502</text>
 
-    <!-- Finding 3: Command Injection -->
-    <g class="stage-finding3" transform="translate(0, 252)">
-      <rect x="0" y="0" width="808" height="62" rx="6" fill="#131c31" stroke="#ffbd2e" stroke-width="1"/>
-      <rect x="12" y="8" width="55" height="18" rx="3" fill="#ffbd2e" fill-opacity="0.2"/>
-      <text x="39" y="21" text-anchor="middle" fill="#ffbd2e" font-size="10" font-weight="700">HIGH</text>
-      <text x="76" y="21" fill="#f8fafc" font-weight="700">Command Injection via subprocess shell=True (SAST-001)</text>
-      <text x="730" y="21" fill="#94a3b8" font-size="11">CWE-78</text>
-      <text x="16" y="38" fill="#94a3b8" font-size="11">File: <tspan fill="#00f2fe">app/worker.py:14</tspan> — Auto-fixable: Change shell=True to shell=False with argument array.</text>
-      <text x="16" y="52" fill="#ef4444" font-size="11">Snippet: <tspan fill="#f1f5f9">subprocess.run(f"ping {host}", shell=True)</tspan></text>
-    </g>
+    <!-- Content Rows -->
+    <text class="mono" x="16" y="48" font-size="12">
+      <tspan fill="#38bdf8" font-weight="700">📍 Location:   </tspan><tspan fill="#facc15">vulnerable_repo/app.py:20</tspan>
+    </text>
+    <text class="mono" x="16" y="66" font-size="12">
+      <tspan fill="#38bdf8" font-weight="700">⚠️ Issue:      </tspan><tspan fill="#cbd5e1">pickle.loads() allows arbitrary code execution if serialized data is untrusted.</tspan>
+    </text>
 
-    <!-- Summary & Quality Gate Block -->
-    <g class="stage-summary" transform="translate(0, 326)">
-      <rect x="0" y="0" width="808" height="66" rx="6" fill="#0f172a" stroke="#334155" stroke-width="1"/>
-      <!-- Stats -->
-      <text x="20" y="24" fill="#94a3b8" font-weight="600">Audit Summary:</text>
-      <text x="140" y="24" fill="#ff5f56" font-weight="700">CRITICAL: 2</text>
-      <text x="250" y="24" fill="#ffbd2e" font-weight="700">HIGH: 2</text>
-      <text x="330" y="24" fill="#38ef7d" font-weight="700">MEDIUM: 0</text>
-      <text x="430" y="24" fill="#64748b" font-weight="700">LOW: 0</text>
-      <text x="510" y="24" fill="#f8fafc" font-weight="700">Total Findings: 4</text>
-      <!-- Quality Gate Badge -->
-      <rect x="20" y="36" width="768" height="22" rx="4" fill="#450a0a" stroke="#b91c1c" stroke-width="1"/>
-      <text x="404" y="51" text-anchor="middle" fill="#fca5a5" font-size="11" font-weight="700">✘ QUALITY GATE TRIGGERED — Threshold 'HIGH' exceeded (Exit Code: 1)</text>
-    </g>
+    <!-- Code Snippet Box -->
+    <rect x="14" y="74" width="824" height="24" rx="4" fill="url(#codeBg)" stroke="#1e293b" stroke-width="1"/>
+    <text class="mono" x="22" y="90" font-size="11">
+      <tspan fill="#f43f5e" font-weight="700">🔍 Code: </tspan><tspan fill="#f1f5f9">pickle.loads(serialized_data)</tspan>
+      <tspan fill="#475569">   │   </tspan>
+      <tspan fill="#4ade80" font-weight="700">💡 How to Fix: </tspan><tspan fill="#e2e8f0">Replace pickle with json.loads() or a hardened schema validator.</tspan>
+    </text>
+  </g>
+
+  <!-- ==================== FINDING 2: CRITICAL AWS KEY ==================== -->
+  <g transform="translate(24, 238)">
+    <rect x="0" y="0" width="852" height="114" rx="8" fill="#0f172a" stroke="#dc2626" stroke-width="1.2"/>
+
+    <!-- Header Badge & Title -->
+    <rect x="14" y="10" width="88" height="20" rx="4" fill="#dc2626"/>
+    <text class="badge-txt" x="58" y="24" text-anchor="middle" fill="#ffffff" font-size="11">CRITICAL</text>
+    <text class="mono" x="112" y="25" fill="#f8fafc" font-size="13" font-weight="700">AWS Access Key ID Exposed in Source Code</text>
+    <text class="mono" x="836" y="24" text-anchor="end" fill="#64748b" font-size="11">SEC-001 • CWE-798</text>
+
+    <!-- Content Rows -->
+    <text class="mono" x="16" y="48" font-size="12">
+      <tspan fill="#38bdf8" font-weight="700">📍 Location:   </tspan><tspan fill="#facc15">vulnerable_repo/secrets.env:2</tspan>
+    </text>
+    <text class="mono" x="16" y="66" font-size="12">
+      <tspan fill="#38bdf8" font-weight="700">⚠️ Issue:      </tspan><tspan fill="#cbd5e1">Identified live cloud credential (AKIA format). Credential masked automatically.</tspan>
+    </text>
+
+    <!-- Code Snippet Box -->
+    <rect x="14" y="74" width="824" height="24" rx="4" fill="url(#codeBg)" stroke="#1e293b" stroke-width="1"/>
+    <text class="mono" x="22" y="90" font-size="11">
+      <tspan fill="#f43f5e" font-weight="700">🔍 Code: </tspan><tspan fill="#f1f5f9">AWS_KEY=AKIA************MPLE</tspan>
+      <tspan fill="#475569">   │   </tspan>
+      <tspan fill="#4ade80" font-weight="700">💡 How to Fix: </tspan><tspan fill="#e2e8f0">Revoke key immediately and load credentials from a secure secret manager.</tspan>
+    </text>
+  </g>
+
+  <!-- ==================== FINDING 3: HIGH COMMAND INJECTION ==================== -->
+  <g transform="translate(24, 362)">
+    <rect x="0" y="0" width="852" height="114" rx="8" fill="#0f172a" stroke="#f97316" stroke-width="1.2"/>
+
+    <!-- Header Badge & Title -->
+    <rect x="14" y="10" width="60" height="20" rx="4" fill="#ea580c"/>
+    <text class="badge-txt" x="44" y="24" text-anchor="middle" fill="#ffffff" font-size="11">HIGH</text>
+    <text class="mono" x="84" y="25" fill="#f8fafc" font-size="13" font-weight="700">Command Injection via subprocess shell=True</text>
+    <text class="mono" x="836" y="24" text-anchor="end" fill="#64748b" font-size="11">SAST-001 • CWE-78</text>
+
+    <!-- Content Rows -->
+    <text class="mono" x="16" y="48" font-size="12">
+      <tspan fill="#38bdf8" font-weight="700">📍 Location:   </tspan><tspan fill="#facc15">vulnerable_repo/app.py:14</tspan>
+    </text>
+    <text class="mono" x="16" y="66" font-size="12">
+      <tspan fill="#38bdf8" font-weight="700">⚠️ Issue:      </tspan><tspan fill="#cbd5e1">subprocess.run with shell=True enables remote command injection from untrusted input.</tspan>
+    </text>
+
+    <!-- Code Snippet Box -->
+    <rect x="14" y="74" width="824" height="24" rx="4" fill="url(#codeBg)" stroke="#1e293b" stroke-width="1"/>
+    <text class="mono" x="22" y="90" font-size="11">
+      <tspan fill="#f43f5e" font-weight="700">🔍 Code: </tspan><tspan fill="#f1f5f9">subprocess.run(f"echo {command_input}", shell=True)</tspan>
+      <tspan fill="#475569">   │   </tspan>
+      <tspan fill="#4ade80" font-weight="700">💡 How to Fix: </tspan><tspan fill="#e2e8f0">Change shell=True to shell=False and pass arguments as a list.</tspan>
+    </text>
+  </g>
+
+  <!-- ==================== AUDIT SUMMARY & DEPLOYMENT GATE ==================== -->
+  <g transform="translate(24, 488)">
+    <rect x="0" y="0" width="852" height="120" rx="8" fill="#0b1329" stroke="#334155" stroke-width="1.2"/>
+
+    <!-- Summary Stats Header -->
+    <text class="mono" x="20" y="28" font-size="13" font-weight="700" fill="#38bdf8">📊 Security Audit Summary</text>
+    <text class="mono" x="260" y="28" font-size="12">
+      <tspan fill="#ef4444" font-weight="700">🔴 CRITICAL: 2</tspan>
+      <tspan fill="#64748b">   •   </tspan>
+      <tspan fill="#f97316" font-weight="700">🟠 HIGH: 6</tspan>
+      <tspan fill="#64748b">   •   </tspan>
+      <tspan fill="#facc15" font-weight="700">🟡 MEDIUM: 2</tspan>
+      <tspan fill="#64748b">   •   </tspan>
+      <tspan fill="#f8fafc" font-weight="700">Total Findings: 10</tspan>
+    </text>
+
+    <!-- Deployment Quality Gate Failure Box -->
+    <rect x="14" y="44" width="824" height="32" rx="6" fill="#450a0a" stroke="#dc2626" stroke-width="1.2"/>
+    <text class="mono" x="426" y="64" text-anchor="middle" font-size="12" font-weight="700" fill="#fca5a5">
+      ❌ SECURITY QUALITY GATE FAILED — Found 8 findings at or above HIGH severity (Exit Code: 1)
+    </text>
+
+    <!-- Action Plan Helper Prompt -->
+    <text class="mono" x="20" y="100" font-size="11" fill="#94a3b8">
+      <tspan fill="#00f2fe" font-weight="700">💡 Action Plan: </tspan>Run <tspan fill="#facc15" font-weight="700">ai-security-engineer fix</tspan> to auto-patch supported issues, or run <tspan fill="#facc15" font-weight="700">explain &lt;RULE_ID&gt;</tspan> for remediation guides.
+    </text>
   </g>
 </svg>

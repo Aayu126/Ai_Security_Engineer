@@ -362,72 +362,79 @@ ai-security-engineer fix --yes
 Below is an example of the terminal output generated when auditing a vulnerable project:
 
 ```text
-Target: /workspace/sample-app
-Threshold: LOW | Fail-On: HIGH
+Scan Target: /workspace/sample-app
+Duration: 0.117s | Files Scanned: 4
 
-Scan Completed: /workspace/sample-app
-Duration: 0.117s | Files: 4
-
-┌─  CRITICAL  Arbitrary Code Execution via Insecure Deserialization (pickle) ─┐
-│ File: app.py:20                                                             │
-│ Category: SAST | Confidence: HIGH | CWE: CWE-502                            │
-│ pickle deserialization allows arbitrary code execution if serialized data   │
-│ is untrusted.                                                               │
-│                                                                             │
-│ pickle.loads(serialized_data)                                               │
-│                                                                             │
-│ Suggested Fix: Replace pickle with json.loads() or a hardened schema        │
-│ validator.                                                                  │
+┌─ 🔴  CRITICAL  Arbitrary Code Execution via Insecure Deserialization (pickle) ─┐
+│ 📍 Location:   vulnerable_repo/app.py:20                                    │
+│ ⚠️ Issue:      pickle deserialization allows arbitrary code execution if    │
+│                serialized data is untrusted.                                │
+│ 🔍 Code:       pickle.loads(serialized_data)                                │
+│ 💡 How to Fix: Replace pickle with json.loads() or a hardened schema        │
+│                validator.                                                   │
+│ 🏷️ Details:    Rule: SAST-003 • Category: SAST • Confidence: HIGH • CWE:    │
+│                CWE-502                                                      │
 └─────────────────────────────────────────────────────────────────────────────┘
-┌──────────────  CRITICAL  AWS Access Key ID Exposed (SEC-001) ───────────────┐
-│ File: secrets.env:2                                                         │
-│ Category: SECRETS | Confidence: HIGH | CWE: CWE-798                         │
-│ Identified hardcoded AWS Access Key ID (AKIA format). (Masked:              │
-│ AKIA************MPLE)                                                       │
-│                                                                             │
-│ AWS_KEY=AKIA************MPLE                                                │
+┌────────────────── 🔴  CRITICAL  AWS Access Key ID Exposed ──────────────────┐
+│ 📍 Location:   vulnerable_repo/secrets.env:2                                │
+│ ⚠️ Issue:      Identified hardcoded AWS Access Key ID (AKIA format).        │
+│                (Masked: AKIA************MPLE)                               │
+│ 🔍 Code:       AWS_KEY=AKIA************MPLE                                 │
+│ 🏷️ Details:    Rule: SEC-001 • Category: SECRETS • Confidence: HIGH • CWE:  │
+│                CWE-798                                                      │
 └─────────────────────────────────────────────────────────────────────────────┘
-┌───────  HIGH  Command Injection via subprocess shell=True (SAST-001) ───────┐
-│ File: app.py:14                                                             │
-│ Category: SAST | Confidence: HIGH | CWE: CWE-78                             │
-│ Invocation of subprocess.run with shell=True enables command injection when │
-│ untrusted input is passed.                                                  │
-│                                                                             │
-│ subprocess.run(f"echo {command_input}", shell=True)                         │
-│                                                                             │
-│ Suggested Fix: Change shell=True to shell=False and split commands into     │
-│ argument arrays.                                                            │
+┌─────────── 🟠  HIGH  Command Injection via subprocess shell=True ───────────┐
+│ 📍 Location:   vulnerable_repo/app.py:14                                    │
+│ ⚠️ Issue:      Invocation of subprocess.run with shell=True enables command │
+│                injection when untrusted input is passed.                    │
+│ 🔍 Code:       subprocess.run(f"echo {command_input}", shell=True)          │
+│ 💡 How to Fix: Change shell=True to shell=False and split commands into     │
+│                argument arrays.                                             │
+│ 🏷️ Details:    Rule: SAST-001 • Category: SAST • Confidence: HIGH • CWE:    │
+│                CWE-78                                                       │
 └─────────────────────────────────────────────────────────────────────────────┘
-┌─  HIGH  Vulnerable Dependency: requests (2.28.1) - CVE-2023-32681 (SCA) ────┐
-│ File: requirements.txt:1                                                    │
-│ Category: SCA | Confidence: HIGH | CWE: CWE-1395                            │
-│ Sensitive Header Leak in Requests via HTTP Redirect                         │
-│ requests < 2.31.0 leaks Proxy-Authorization headers on cross-origin         │
-│ redirects.                                                                  │
-│                                                                             │
-│ requests 2.28.1                                                             │
-│                                                                             │
-│ Suggested Fix: Upgrade package 'requests' to safe version '2.31.0' or       │
-│ newer.                                                                      │
+┌─ 🟠  HIGH  Vulnerable Dependency: requests (2.28.1) - CVE-2023-32681 (SCA) ─┐
+│ 📍 Location:   vulnerable_repo/requirements.txt:1                           │
+│ ⚠️ Issue:      Sensitive Header Leak in Requests via HTTP Redirect          │
+│ 🔍 Code:       requests 2.28.1                                              │
+│ 💡 How to Fix: Upgrade package 'requests' to safe version '2.31.0' or newer. │
+│ 🏷️ Details:    Rule: SCA-CVE-2023-32681 • Category: SCA • Confidence: HIGH  │
 └─────────────────────────────────────────────────────────────────────────────┘
-┌─────────  MEDIUM  Dockerfile Running Container as Root (MISC-001) ──────────┐
-│ File: Dockerfile:1                                                          │
-│ Category: MISCONFIG | Confidence: MEDIUM | CWE: CWE-250                     │
-│ Dockerfile does not specify a non-root USER instruction. The container will │
-│ run with root privileges.                                                   │
-│                                                                             │
-│ FROM python:3.11-slim                                                       │
+┌───────────── 🟡  MEDIUM  Dockerfile Running Container as Root ──────────────┐
+│ 📍 Location:   vulnerable_repo/Dockerfile:1                                 │
+│ ⚠️ Issue:      Dockerfile does not specify a non-root USER instruction. The │
+│                container will run with root privileges.                     │
+│ 🔍 Code:       FROM python:3.11-slim                                        │
+│ 🏷️ Details:    Rule: MISC-001 • Category: MISCONFIG • Confidence: MEDIUM    │
 └─────────────────────────────────────────────────────────────────────────────┘
 
-      Security Audit Summary
-┌────────────────┬────────────────┐
-│ Severity       │ Findings Count │
-├────────────────┼────────────────┤
-│  CRITICAL      │              2 │
-│  HIGH          │              6 │
-│  MEDIUM        │              2 │
-│ Total Findings │             10 │
-└────────────────┴────────────────┘
+  📊 Security Audit Summary  
+┌────────────────┬──────────┐
+│ Severity Level │ Findings │
+├────────────────┼──────────┤
+│ 🔴  CRITICAL   │        2 │
+│ 🟠  HIGH       │        6 │
+│ 🟡  MEDIUM     │        2 │
+│ Total Findings │       10 │
+└────────────────┴──────────┘
+
+┌──────────────────────────────── Action Plan ────────────────────────────────┐
+│ 💡 Quick Next Steps:                                                        │
+│   • ai-security-engineer fix : Interactively preview and apply automated    │
+│     fixes.                                                                  │
+│   • ai-security-engineer explain <RULE_ID> : Get a simple, step-by-step     │
+│     explanation for any rule.                                               │
+│   • ai-security-engineer scan . --format markdown -o report.md : Export a   │
+│     report for your team.                                                   │
+└─────────────────────────────────────────────────────────────────────────────┘
+
+┌────────────────────────────── Deployment Gate ──────────────────────────────┐
+│ ❌ Security Quality Gate Failed                                             │
+│                                                                             │
+│ Found 8 finding(s) with severity at or above HIGH.                          │
+│ Please resolve these security issues before deploying your application to   │
+│ production.                                                                 │
+└─────────────────────────────────────────────────────────────────────────────┘
 ```
 
 ---
