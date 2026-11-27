@@ -16,7 +16,7 @@
 
 ## What is Kavachly?
 
-Kavachly (derived from *Kavach*, the Sanskrit and Hindi word for protective armor) is an open-source, local-first application security command-line tool. It audits repositories for hardcoded credentials, static code vulnerabilities in Python, known security issues in dependencies, and common infrastructure misconfigurations.
+Kavachly is an open-source, local-first application security command-line tool. It audits repositories for hardcoded credentials, static code vulnerabilities in Python, known security issues in dependencies, and common infrastructure misconfigurations.
 
 Kavachly runs entirely on your local computer or inside your CI/CD pipelines. It does not send source code, configuration files, or credentials to external clouds or third-party servers.
 
