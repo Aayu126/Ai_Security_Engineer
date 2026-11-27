@@ -1,5 +1,9 @@
 # Kavachly
 
+<p align="center">
+  <img src="assets/kavachly-banner.svg" alt="Kavachly — Build Fast. Secure Smarter." width="100%">
+</p>
+
 > Build Fast. Secure Smarter.
 > Open-Source, Local-First Application Security Auditing CLI
 
@@ -296,6 +300,10 @@ kavachly fix --yes
 ---
 
 ## Example Scan Output
+
+<p align="center">
+  <img src="assets/kavachly-demo.svg" alt="Kavachly Terminal Audit Demo" width="100%">
+</p>
 
 Below is an example of the terminal output generated when auditing a vulnerable project:
 
