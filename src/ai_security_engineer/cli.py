@@ -190,9 +190,28 @@ def scan(
 
     # Exit code determination for CI/CD gates
     if fail_threshold is not None:
-        has_blocking_finding = any(f.severity >= fail_threshold for f in result.findings)
-        if has_blocking_finding:
+        blocking_findings = [f for f in result.findings if f.severity >= fail_threshold]
+        if blocking_findings:
+            if format == "table":
+                console.print(
+                    Panel(
+                        f"[bold red]❌ Security Quality Gate Failed[/bold red]\n\n"
+                        f"Found [bold red]{len(blocking_findings)}[/bold red] finding(s) with severity at or above [bold]{fail_threshold.value}[/bold].\n"
+                        f"[dim]Please resolve these security issues before deploying your application to production.[/dim]",
+                        title="Deployment Gate",
+                        border_style="red",
+                    )
+                )
             sys.exit(1)
+        elif format == "table" and result.findings:
+            console.print(
+                Panel(
+                    f"[bold green]✔ Security Quality Gate Passed[/bold green]\n\n"
+                    f"No findings reached or exceeded the [bold]{fail_threshold.value}[/bold] severity threshold.",
+                    title="Deployment Gate",
+                    border_style="green",
+                )
+            )
 
     sys.exit(0)
 
