@@ -61,3 +61,8 @@ scan_results.sarif
 .ai_security_engineer_cache/
 .aisec_cache/
 .kavachly_cache/
+
+# Local study materials and PDFs (Never push to git)
+*.pdf
+local_study_guide/
+*.study.html
