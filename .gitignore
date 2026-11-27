@@ -1,0 +1,59 @@
+# Version control ignore rules for Kavachly
+.venv/
+.clean_venv/
+venv/
+ENV/
+env/
+__pycache__/
+*.py[cod]
+*$py.class
+*.so
+.Python
+build/
+develop-eggs/
+dist/
+downloads/
+eggs/
+.eggs/
+lib/
+lib64/
+parts/
+sdist/
+var/
+wheels/
+*.egg-info/
+.installed.cfg
+*.egg
+
+# Testing & Coverage
+.pytest_cache/
+.coverage
+htmlcov/
+.tox/
+.nox/
+coverage.xml
+
+# Backups & Temp files (Remediation safety)
+*.bak
+*.kavachly.bak
+*.tmp
+*.swp
+*~
+
+# IDEs & Editors
+.vscode/
+.idea/
+*.sublime-project
+*.sublime-workspace
+
+# Environment & Secrets (Never commit secrets)
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+
+# Scan outputs & caches
+scan_results.json
+scan_results.sarif
+.kavachly_cache/

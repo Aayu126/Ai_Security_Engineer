@@ -1,0 +1,278 @@
+"""
+Privacy-first, optional AI explanation generator for security findings.
+
+Guarantees:
+1. Works 100% offline without any API key or external service by default.
+2. Sanitizes and masks secrets before any prompt formatting.
+3. Defends against indirect prompt injection by isolating untrusted code in strict delimiters.
+4. Uses local-first Ollama endpoint (http://localhost:11434) when enabled.
+5. Fails safe: gracefully falls back to deterministic explanations on connection error or timeout.
+"""
+
+from __future__ import annotations
+
+import ipaddress
+import json
+from pathlib import Path
+import re
+import socket
+from typing import Optional, Set
+import urllib.error
+import urllib.parse
+import urllib.request
+
+from kavachly.core.models import Finding
+from kavachly.scanners.secrets.masker import mask_secret
+from kavachly.scanners.secrets.patterns import SECRET_PATTERNS
+
+DETERMINISTIC_EXPLANATIONS = {
+    "SAST-001": (
+        "Command Injection (CWE-78): Passing 'shell=True' invokes the system command interpreter (/bin/sh or cmd.exe). "
+        "If any part of the command string includes untrusted user input, an attacker can append command delimiters "
+        "(e.g., ';', '&', '|') to execute arbitrary shell commands with the privileges of the Python process. "
+        "Fix: Pass arguments as a structured list with shell=False."
+    ),
+    "SAST-002": (
+        "Command Injection Risk (CWE-78): 'os.system()' and 'os.popen()' delegate command strings directly to the shell. "
+        "There is no argument isolation, making it easy for input containing shell metacharacters to execute unauthorized commands. "
+        "Fix: Use 'subprocess.run([binary, arg1, arg2], shell=False, check=True)' instead."
+    ),
+    "SAST-003": (
+        "Insecure Deserialization (CWE-502): Python's 'pickle' module is inherently unsafe for untrusted input. "
+        "The pickle stream can define a '__reduce__' method that instructs Python to execute arbitrary callables "
+        "upon unpickling. "
+        "Fix: Use structured serialization formats like JSON, Protobuf, or MsgPack."
+    ),
+    "SAST-004": (
+        "Insecure YAML Loading (CWE-502): The default 'yaml.load()' in PyYAML allows arbitrary Python object deserialization "
+        "via tags like '!!python/object/apply'. Attackers can craft payloads that trigger arbitrary code execution. "
+        "Fix: Always use 'yaml.safe_load(f)' or pass 'Loader=yaml.SafeLoader'."
+    ),
+    "SAST-005": (
+        "Dangerous Code Execution (CWE-95): 'eval()' and 'exec()' dynamically parse and execute Python code strings at runtime. "
+        "If any untrusted input reaches these functions, it provides attackers full arbitrary Python code execution. "
+        "Fix: Use 'ast.literal_eval()' for evaluating literal structures safely, or redesign using explicit dispatch tables."
+    ),
+    "SAST-006": (
+        "Weak Cryptographic Hash (CWE-328): MD5 and SHA-1 have known collision vulnerabilities where two distinct inputs "
+        "produce the same hash digest. They should never be used for password hashing, digital signatures, or integrity checks. "
+        "Fix: Use 'hashlib.sha256()' or modern password hashing algorithms like Argon2 or bcrypt."
+    ),
+    "SAST-007": (
+        "Debug Mode in Web Application (CWE-489): Enabling debug mode in frameworks like Flask or Django exposes interactive "
+        "debug consoles and detailed stack traces revealing internal file paths and environment variables. "
+        "The Werkzeug interactive debugger allows arbitrary code execution via its PIN prompt. "
+        "Fix: Ensure debug=False in production environments."
+    ),
+    "SAST-008": (
+        "Disabled SSL Verification (CWE-295): Setting 'verify=False' disables TLS certificate validation. "
+        "This allows any active network attacker (e.g. on public Wi-Fi or compromised router) to intercept and tamper with "
+        "all HTTP requests and responses via Man-in-the-Middle (MitM) attacks. "
+        "Fix: Remove 'verify=False' and ensure valid CA certificates are configured."
+    ),
+    "SEC-001": (
+        "Hardcoded AWS Access Key (CWE-798): Hardcoded credentials in source code can easily be committed to version control, "
+        "leaked in logs, or inspected by unauthorized team members. Attackers scanning public repositories can steal "
+        "the key within seconds. "
+        "Fix: Store credentials in environment variables or use IAM Roles and AWS Secrets Manager."
+    ),
+    "MISC-001": (
+        "Container Running as Root (CWE-250): When a container runs without a 'USER' instruction, processes execute as "
+        "root inside the container. If a container breakout vulnerability occurs, the attacker immediately gains root "
+        "access to the host. "
+        "Fix: Add 'USER appuser' with a non-privileged UID before the ENTRYPOINT/CMD instruction."
+    ),
+}
+
+
+class NoRedirectHandler(urllib.request.HTTPRedirectHandler):
+    """
+    Disable HTTP redirects to prevent redirect-based SSRF attacks (KAV-SEC-05).
+    """
+    def http_error_302(self, req, fp, code, msg, headers):
+        raise urllib.error.HTTPError(req.full_url, code, "HTTP redirects are blocked for AI security.", headers, fp)
+    http_error_301 = http_error_303 = http_error_307 = http_error_308 = http_error_302
+
+
+class AIExplainer:
+    """
+    Manages deterministic and optional local LLM-assisted explanations.
+    """
+
+    @classmethod
+    def redact_secrets_from_text(cls, text: str) -> str:
+        """
+        Scan and mask credentials or secret tokens found in text (KAV-SEC-06).
+        Also redacts multiline private keys and sensitive PEM blocks.
+        """
+        if not text:
+            return ""
+        sanitized = text
+
+        # 1. Redact multiline PEM private key blocks (RSA, EC, DSA, OPENSSH, PGP, PKCS#8)
+        pem_key_pattern = re.compile(
+            r"-----BEGIN (?:[A-Z0-9_\- ]+)?PRIVATE KEY-----[\s\S]*?-----END (?:[A-Z0-9_\- ]+)?PRIVATE KEY-----",
+            re.MULTILINE,
+        )
+        sanitized = pem_key_pattern.sub("[REDACTED PRIVATE KEY]", sanitized)
+
+        # 2. Redact standard single-line secrets and tokens via pattern catalog
+        for pattern_def in SECRET_PATTERNS:
+            matches = pattern_def.pattern.findall(sanitized)
+            for match in matches:
+                secret_str = match if isinstance(match, str) else match[0]
+                masked = mask_secret(secret_str)
+                sanitized = sanitized.replace(secret_str, masked)
+        return sanitized
+
+    @classmethod
+    def sanitize_context(cls, snippet: str, max_chars: int = 500) -> str:
+        """
+        Sanitize, mask secrets, and truncate source snippet to prevent prompt injection,
+        secret leakage, and token overflow.
+        """
+        if not snippet:
+            return ""
+        # 1. Redact any embedded secrets from the code snippet
+        redacted = cls.redact_secrets_from_text(snippet)
+        # 2. Truncate
+        truncated = redacted[:max_chars]
+        # 3. Neutralize markdown and prompt delimiters
+        sanitized = truncated.replace("```", "'''").replace("'''", "'")
+        return sanitized
+
+    @classmethod
+    def validate_endpoint(cls, endpoint: str) -> str:
+        """
+        Strictly validate that the endpoint is an authorized local loopback service (KAV-SEC-05).
+        Guarantees protection against SSRF, cloud metadata exfiltration, and LAN probing.
+        """
+        parsed = urllib.parse.urlparse(endpoint)
+
+        # 1. Credentials in URL check
+        if parsed.username or parsed.password:
+            raise ValueError("Endpoint URL cannot contain embedded user credentials.")
+
+        # 2. Protocol scheme validation
+        if parsed.scheme.lower() not in {"http", "https"}:
+            raise ValueError(f"Invalid URL scheme '{parsed.scheme}'. Only local HTTP/HTTPS is permitted for Ollama.")
+
+        hostname = parsed.hostname
+        if not hostname:
+            raise ValueError("Invalid endpoint: missing hostname.")
+
+        port = parsed.port or (443 if parsed.scheme.lower() == "https" else 80)
+
+        # 3. Block well-known infrastructure and service ports
+        BLOCKED_PORTS = {20, 21, 22, 23, 25, 53, 69, 110, 143, 3306, 5432, 6379, 11211, 27017}
+        if port in BLOCKED_PORTS:
+            raise ValueError(f"Endpoint port {port} is a restricted service port.")
+
+        # 4. DNS resolution & IP validation
+        try:
+            addr_info = socket.getaddrinfo(hostname, port, type=socket.SOCK_STREAM)
+        except socket.gaierror as e:
+            raise ValueError(f"Could not resolve hostname '{hostname}': {e}")
+
+        if not addr_info:
+            raise ValueError(f"No IP addresses resolved for hostname '{hostname}'.")
+
+        for family, socktype, proto, canonname, sockaddr in addr_info:
+            ip_str = sockaddr[0]
+            try:
+                ip = ipaddress.ip_address(ip_str)
+            except ValueError:
+                raise ValueError(f"Invalid IP address resolved: {ip_str}")
+
+            # Reject cloud metadata and link-local addresses
+            if ip.is_link_local or str(ip).startswith("169.254.") or str(ip).startswith("fd00:ec2::"):
+                raise ValueError(f"SSRF Protection: Link-local or cloud metadata address '{ip_str}' is forbidden.")
+
+            # Enforce loopback strictly (127.0.0.0/8 or ::1)
+            if not ip.is_loopback:
+                raise ValueError(
+                    f"SSRF Protection: Endpoint resolved to non-loopback IP '{ip_str}'. "
+                    f"Only local loopback addresses (127.0.0.0/8 or ::1) are permitted for Ollama."
+                )
+
+        return f"{parsed.scheme.lower()}://{hostname}:{port}"
+
+    @classmethod
+    def explain(
+        cls,
+        finding: Finding,
+        enable_ai: bool = False,
+        endpoint: str = "http://localhost:11434",
+        model: str = "llama3.2",
+        timeout: float = 3.0,
+    ) -> str:
+        """
+        Generate explanation for a finding.
+        Falls back to curated deterministic explanation if AI is disabled or unreachable.
+        """
+        deterministic_text = DETERMINISTIC_EXPLANATIONS.get(
+            finding.rule_id,
+            f"Vulnerability: {finding.title} ({finding.cwe}). {finding.description}"
+        )
+
+        if not enable_ai:
+            return deterministic_text
+
+        # 1. SSRF & Endpoint Validation
+        try:
+            validated_base = cls.validate_endpoint(endpoint)
+        except ValueError:
+            # Block request immediately and fall back safely to deterministic offline text
+            return deterministic_text
+
+        # 2. Secret Redaction across all prompt components (KAV-SEC-06)
+        sanitized_snippet = cls.sanitize_context(finding.location.snippet)
+        safe_title = cls.redact_secrets_from_text(finding.title)
+        safe_desc = cls.redact_secrets_from_text(finding.description)
+
+        prompt = (
+            f"You are a defensive application security auditor. Explain this vulnerability in 2-3 concise paragraphs, "
+            f"its real-world security impact, and the recommended remediation:\n\n"
+            f"Rule ID: {finding.rule_id}\n"
+            f"Title: {safe_title}\n"
+            f"CWE: {finding.cwe}\n"
+            f"Code snippet:\n```\n{sanitized_snippet}\n```\n"
+        )
+
+        try:
+            req_data = json.dumps({
+                "model": model,
+                "prompt": prompt,
+                "stream": False,
+            }).encode("utf-8")
+
+            url = f"{validated_base.rstrip('/')}/api/generate"
+            # Loopback Pinning: mitigate DNS rebinding by connecting directly to resolved loopback IP
+            parsed_val = urllib.parse.urlparse(validated_base)
+            pinned_ip = "127.0.0.1" if parsed_val.hostname not in {"::1", "[::1]"} else "[::1]"
+            pinned_url = f"{parsed_val.scheme}://{pinned_ip}:{parsed_val.port or 11434}/api/generate"
+
+            headers = {
+                "Content-Type": "application/json",
+                "Host": f"{parsed_val.hostname}:{parsed_val.port or 11434}",
+            }
+            req = urllib.request.Request(
+                pinned_url,
+                data=req_data,
+                headers=headers,
+                method="POST",
+            )
+            # NEW-02: Use ProxyHandler({}) to bypass ambient HTTP_PROXY/HTTPS_PROXY/ALL_PROXY,
+            # and NoRedirectHandler to eliminate redirect-based SSRF
+            opener = urllib.request.build_opener(urllib.request.ProxyHandler({}), NoRedirectHandler)
+            with opener.open(req, timeout=timeout) as resp:
+                if resp.status == 200:
+                    result = json.loads(resp.read().decode("utf-8"))
+                    response_text = result.get("response", "").strip()
+                    if response_text:
+                        return response_text
+        except (urllib.error.URLError, TimeoutError, OSError, json.JSONDecodeError):
+            # Graceful fallback: local LLM offline or unreachable
+            pass
+
+        return deterministic_text

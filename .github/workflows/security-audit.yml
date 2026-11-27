@@ -1,0 +1,45 @@
+name: Kavachly Security Self-Audit
+
+on:
+  push:
+    branches: [main, master]
+  pull_request:
+    branches: [main, master]
+  schedule:
+    # Run daily at midnight UTC
+    - cron: '0 0 * * *'
+
+permissions:
+  contents: read
+  security-events: write
+
+jobs:
+  audit:
+    name: Run Kavachly Security Scan
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+          cache: "pip"
+
+      - name: Install Kavachly
+        run: |
+          python -m pip install --upgrade pip
+          python -m pip install -e .
+
+      - name: Scan source directory for secrets, SAST, and vulnerable dependencies
+        run: |
+          kavachly scan src/ --format sarif --output kavachly-results.sarif --fail-on HIGH
+
+      - name: Upload SARIF report to GitHub Code Scanning
+        uses: github/codeql-action/upload-sarif@v3
+        if: always()
+        with:
+          sarif_file: kavachly-results.sarif
+          category: kavachly-scanner
