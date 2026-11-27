@@ -34,8 +34,8 @@ Because AI Security Engineer is designed to analyze potentially adversarial, unt
 
 ```bash
 # Fork and clone the repository
-git clone https://github.com/Aayu126/-kavachly.git
-cd -kavachly
+git clone https://github.com/Aayu126/Ai_Security_Engineer.git
+cd Ai_Security_Engineer
 
 # Create a virtual environment
 python -m venv .venv

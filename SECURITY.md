@@ -40,7 +40,7 @@ If you discover a security vulnerability in AI Security Engineer:
 
 1. **Do not open a public GitHub issue.**
 2. Submit a confidential report through GitHub Private Vulnerability Reporting:
-   [GitHub Private Vulnerability Reporting](https://github.com/Aayu126/-kavachly/security/advisories/new)
+   [GitHub Private Vulnerability Reporting](https://github.com/Aayu126/Ai_Security_Engineer/security/advisories/new)
    Please submit confidential reports through this advisory link (note: availability depends on Private Vulnerability Reporting being enabled in repository settings).
 3. Include:
 

@@ -240,7 +240,7 @@ class ScanResult:
                     "driver": {
                         "name": "AI Security Engineer",
                         "version": "0.1.0",
-                        "informationUri": "https://github.com/Aayu126/-kavachly",
+                        "informationUri": "https://github.com/Aayu126/Ai_Security_Engineer",
                         "rules": list(rules_map.values())
                     }
                 },

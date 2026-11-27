@@ -10,17 +10,49 @@
 </p>
 
 <p align="center">
-  <a href="https://github.com/Aayu126/-kavachly/actions/workflows/ci.yml"><img src="https://img.shields.io/github/actions/workflow/status/Aayu126/-kavachly/ci.yml?branch=main&amp;label=CI&amp;logo=githubactions&amp;logoColor=white&amp;style=flat-square" alt="CI"></a>
-  <a href="https://github.com/Aayu126/-kavachly/actions/workflows/security-audit.yml"><img src="https://img.shields.io/github/actions/workflow/status/Aayu126/-kavachly/security-audit.yml?branch=main&amp;label=Security%20Audit&amp;logo=github&amp;logoColor=white&amp;style=flat-square" alt="Security Audit"></a>
+  <a href="https://github.com/Aayu126/Ai_Security_Engineer/actions/workflows/ci.yml"><img src="https://img.shields.io/github/actions/workflow/status/Aayu126/Ai_Security_Engineer/ci.yml?branch=main&amp;label=CI&amp;logo=githubactions&amp;logoColor=white&amp;style=flat-square" alt="CI"></a>
+  <a href="https://github.com/Aayu126/Ai_Security_Engineer/actions/workflows/security-audit.yml"><img src="https://img.shields.io/github/actions/workflow/status/Aayu126/Ai_Security_Engineer/security-audit.yml?branch=main&amp;label=Security%20Audit&amp;logo=github&amp;logoColor=white&amp;style=flat-square" alt="Security Audit"></a>
   <a href="https://www.python.org/"><img src="https://img.shields.io/badge/Python-3.11%20%7C%203.12%20%7C%203.13-3776AB?logo=python&amp;logoColor=white&amp;style=flat-square" alt="Python Version"></a>
   <a href="https://opensource.org/licenses/Apache-2.0"><img src="https://img.shields.io/badge/License-Apache_2.0-blue.svg?logo=apache&amp;logoColor=white&amp;style=flat-square" alt="License"></a>
   <a href="PRIVACY.md"><img src="https://img.shields.io/badge/Telemetry-Zero%20%28100%25%20Offline%29-brightgreen?logo=shield&amp;logoColor=white&amp;style=flat-square" alt="Zero Telemetry"></a>
-  <a href="https://github.com/Aayu126/-kavachly/stargazers"><img src="https://img.shields.io/github/stars/Aayu126/-kavachly?style=social" alt="GitHub Stars"></a>
+  <a href="https://github.com/Aayu126/Ai_Security_Engineer/stargazers"><img src="https://img.shields.io/github/stars/Aayu126/Ai_Security_Engineer?style=social" alt="GitHub Stars"></a>
 </p>
 
 <p align="center">
   ⭐ <strong>If you find AI Security Engineer helpful, please consider giving it a star on GitHub — it helps more developers discover local-first security!</strong> ⭐
 </p>
+
+---
+
+## ⚡ Quick Start: 2-3 Commands for Any Project
+
+Audit and fix any project or deployed repository immediately with just 2-3 commands:
+
+```bash
+# 1. Install directly from GitHub
+pip install git+https://github.com/Aayu126/Ai_Security_Engineer.git
+
+# 2. Audit your target project directory
+ai-security-engineer scan .
+
+# 3. Interactively preview and apply verified code fixes (optional)
+ai-security-engineer fix
+```
+
+> **Zero-Install Runner (`uvx`):**
+> ```bash
+> uvx --from git+https://github.com/Aayu126/Ai_Security_Engineer.git ai-security-engineer scan .
+> ```
+
+> **🤖 Use Directly as an AI Agent Skill (Claude Code / Antigravity / Cursor):**
+> This repository is a standardized Agent Skill. Add it to your project skills folder so your AI coding assistant can audit security automatically:
+> ```bash
+> # For Antigravity / Gemini agents:
+> git clone https://github.com/Aayu126/Ai_Security_Engineer.git .gemini/skills/ai-security-engineer
+>
+> # For Claude Code:
+> git clone https://github.com/Aayu126/Ai_Security_Engineer.git .claude/skills/ai-security-engineer
+> ```
 
 ---
 
@@ -152,8 +184,8 @@ Clone the repository and install AI Security Engineer:
 
 ```bash
 # Clone the repository
-git clone https://github.com/Aayu126/-kavachly.git
-cd -kavachly
+git clone https://github.com/Aayu126/Ai_Security_Engineer.git
+cd Ai_Security_Engineer
 
 # Create and activate a virtual environment
 # On Linux/macOS:
@@ -523,7 +555,7 @@ Contributions are welcome! Please read our [Contributing Guide](CONTRIBUTING.md)
 
 ## Security Vulnerability Reporting
 
-If you find a security vulnerability in AI Security Engineer itself, please do not open a public issue. Follow our responsible disclosure process in [SECURITY.md](SECURITY.md) and report it via [GitHub Private Vulnerability Reporting](https://github.com/Aayu126/-kavachly/security/advisories/new).
+If you find a security vulnerability in AI Security Engineer itself, please do not open a public issue. Follow our responsible disclosure process in [SECURITY.md](SECURITY.md) and report it via [GitHub Private Vulnerability Reporting](https://github.com/Aayu126/Ai_Security_Engineer/security/advisories/new).
 
 ---
 
