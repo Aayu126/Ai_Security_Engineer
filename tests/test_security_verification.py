@@ -17,9 +17,9 @@ import time
 from unittest.mock import patch
 import pytest
 
-from kavachly.ai.explainer import AIExplainer
-from kavachly.core.engine import AuditEngine
-from kavachly.core.models import (
+from ai_security_engineer.ai.explainer import AIExplainer
+from ai_security_engineer.core.engine import AuditEngine
+from ai_security_engineer.core.models import (
     Category,
     Confidence,
     Finding,
@@ -27,10 +27,10 @@ from kavachly.core.models import (
     ScanResult,
     Severity,
 )
-from kavachly.filesystem.walker import HardenedWalker
-from kavachly.remediation.engine import RemediationEngine
-from kavachly.scanners.sast.scanner import SASTScanner
-from kavachly.scanners.secrets.scanner import SecretsScanner
+from ai_security_engineer.filesystem.walker import HardenedWalker
+from ai_security_engineer.remediation.engine import RemediationEngine
+from ai_security_engineer.scanners.sast.scanner import SASTScanner
+from ai_security_engineer.scanners.secrets.scanner import SecretsScanner
 
 
 def test_secret_redaction_zero_leakage(tmp_path: Path):
@@ -117,7 +117,7 @@ def test_report_escaping_untrusted_content():
 
     # Markdown export test
     md = result.to_markdown()
-    assert "# 🛡️ Kavachly Security Audit Report" in md
+    assert "# 🛡️ AI Security Engineer Security Audit Report" in md
     assert "print(\"<script>alert('XSS')</script>\")" in md
 
 
@@ -155,7 +155,7 @@ def test_remediation_cannot_happen_without_approval(tmp_path: Path):
         category=Category.SAST,
         location=Location(file_path="app.py", line_start=2),
     )
-    from kavachly.core.models import RemediationRecipe
+    from ai_security_engineer.core.models import RemediationRecipe
     finding.remediation = RemediationRecipe(
         recipe_id="RECIPE-SUBPROCESS-SHELL-FALSE",
         title="Set shell=False",
@@ -187,7 +187,7 @@ def test_redos_resilience():
     for pattern_def in scanner.get_rules():
         # Matching against long string
         pass
-    from kavachly.scanners.secrets.patterns import SECRET_PATTERNS
+    from ai_security_engineer.scanners.secrets.patterns import SECRET_PATTERNS
     for p in SECRET_PATTERNS:
         p.pattern.findall(long_string)
     elapsed = time.perf_counter() - start

@@ -1,4 +1,4 @@
-# Version control ignore rules for Kavachly
+# Version control ignore rules for AI Security Engineer
 .venv/
 .clean_venv/
 venv/
@@ -35,6 +35,8 @@ coverage.xml
 
 # Backups & Temp files (Remediation safety)
 *.bak
+*.aisec.bak
+*.ai_security_engineer.bak
 *.kavachly.bak
 *.tmp
 *.swp
@@ -56,4 +58,6 @@ coverage.xml
 # Scan outputs & caches
 scan_results.json
 scan_results.sarif
+.ai_security_engineer_cache/
+.aisec_cache/
 .kavachly_cache/

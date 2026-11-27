@@ -3,8 +3,8 @@ Tests for finding normalization, deduplication, and multi-format reporting.
 """
 
 from pathlib import Path
-from kavachly.core.engine import AuditEngine
-from kavachly.core.models import (
+from ai_security_engineer.core.engine import AuditEngine
+from ai_security_engineer.core.models import (
     Category,
     Confidence,
     Finding,
@@ -66,7 +66,7 @@ def test_markdown_report_generation():
     result.update_stats(duration_seconds=0.12, files_scanned=5, files_skipped=0)
 
     md = result.to_markdown()
-    assert "# 🛡️ Kavachly Security Audit Report" in md
+    assert "# 🛡️ AI Security Engineer Security Audit Report" in md
     assert "[CRITICAL] AWS Key Exposed" in md
     assert "src/aws.py:5" in md
     assert "CWE-798" in md

@@ -1,8 +1,8 @@
-# 📋 Kavachly Supported Security Checks & Limitations Matrix
+# 📋 AI Security Engineer Supported Security Checks & Limitations Matrix
 
-This document provides a transparent, honest breakdown of Kavachly v0.1.0's security audit coverage across 30 common application security domains.
+This document provides a transparent, honest breakdown of AI Security Engineer v0.1.0's security audit coverage across 30 common application security domains.
 
-Kavachly adheres to strict truth-in-advertising: **we do not claim full automated detection for domains that require runtime context, dynamic analysis, or manual architectural review.**
+AI Security Engineer adheres to strict truth-in-advertising: **we do not claim full automated detection for domains that require runtime context, dynamic analysis, or manual architectural review.**
 
 ---
 
@@ -33,11 +33,11 @@ Kavachly adheres to strict truth-in-advertising: **we do not claim full automate
 | 9 | **Software Composition Analysis (SCA)** | **Partially Implemented** | `SCA-CVE-*` (8 entries) | **Curated offline subset only:** 8 high-profile advisories (requests, urllib3, flask, jinja2, cryptography, lodash, axios, jsonwebtoken). Does NOT replace live CVE feeds (NVD/OSV). Unflagged dependencies are NOT proven safe. |
 | 10 | **SQL Injection** | **Planned** | Planned for v0.2.0 | Static AST taint tracking for unparameterized SQL queries in DB-API and ORMs. |
 | 11 | **Cross-Site Scripting (XSS)** | **Planned** | Planned for v0.2.0 | Static detection of disabled template auto-escaping and raw HTML injection in web templates. |
-| 12 | **Path Traversal in App Code** | **Planned** | Planned for v0.2.0 | Static taint analysis of user input into filesystem operations. (Note: Kavachly's internal remediation engine strictly enforces path containment). |
+| 12 | **Path Traversal in App Code** | **Planned** | Planned for v0.2.0 | Static taint analysis of user input into filesystem operations. (Note: AI Security Engineer's internal remediation engine strictly enforces path containment). |
 | 13 | **Server-Side Request Forgery (SSRF)** | **Partially Implemented** | `SCA-CVE-2024-39338` (Axios) | Covers known library CVEs and internal URL construction. Dynamic outbound requests require manual review. |
 | 14 | **Sensitive Configuration in Repos** | **Implemented** | `SEC-001`–`SEC-008`, `MISC-002` | Scans `.env`, `.yaml`, `.json` for secrets and unencrypted URLs. |
 | 15 | **Web Framework Debug Mode** | **Implemented** | `SAST-007` | Flags `app.run(debug=True)` in Flask and related frameworks. |
-| 16 | **Insecure File Permissions** | **Partially Implemented** | Recipe validation | Enforced within Kavachly's own remediation; static audit for user code `os.chmod(..., 0o777)` planned. |
+| 16 | **Insecure File Permissions** | **Partially Implemented** | Recipe validation | Enforced within AI Security Engineer's own remediation; static audit for user code `os.chmod(..., 0o777)` planned. |
 | 17 | **Insecure CORS Configuration** | **Planned** | Planned for v0.2 | Static detection of `Access-Control-Allow-Origin: *` in framework middlewares. |
 | 18 | **Missing Security Headers** | **Planned** | Planned for v0.2 | Detection of missing CSP, HSTS, X-Frame-Options in web configurations. |
 | 19 | **Broken Authentication** | **Manual Review Required** | Heuristic hints | Weak password hashing (`hashlib.md5`) is flagged, but authentication flows require human review. |
@@ -51,7 +51,7 @@ Kavachly adheres to strict truth-in-advertising: **we do not claim full automate
 | 27 | **Software & Data Integrity** | **Planned** | Planned for v0.2.0 | Cryptographic package integrity verification (npm sha512 / wheel hashes) and signature checking. |
 | 28 | **Server-Side Template Injection** | **Partially Implemented** | `SCA-CVE-2024-22195` (Jinja2) | Covered via curated offline SCA dependency advisory only. Dedicated AST visitor for `render_template_string` planned for v0.2.0. |
 | 29 | **Business Logic Vulnerabilities** | **Not Supported** | N/A | Flaws in financial calculation, discount stacking, or transaction workflows cannot be detected statically. |
-| 30 | **Race Conditions (TOCTOU in App)** | **Not Supported** | N/A | Requires runtime thread scheduling or concolic execution engines. (Note: Kavachly's *own* remediation has TOCTOU protection). |
+| 30 | **Race Conditions (TOCTOU in App)** | **Not Supported** | N/A | Requires runtime thread scheduling or concolic execution engines. (Note: AI Security Engineer's *own* remediation has TOCTOU protection). |
 
 ---
 

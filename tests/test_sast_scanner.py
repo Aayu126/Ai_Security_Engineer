@@ -3,7 +3,7 @@ Tests for SAST Scanner: AST-based inspection of Python files and Dockerfiles.
 """
 
 from pathlib import Path
-from kavachly.scanners.sast.scanner import SASTScanner
+from ai_security_engineer.scanners.sast.scanner import SASTScanner
 
 
 def test_sast_subprocess_shell_true(tmp_path: Path):

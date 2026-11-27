@@ -3,16 +3,16 @@ requires = ["setuptools>=68.0", "wheel"]
 build-backend = "setuptools.build_meta"
 
 [project]
-name = "kavachly"
+name = "ai-security-engineer"
 version = "0.1.0"
-description = "Open-source, local-first application security auditing CLI tool"
+description = "AI Security Engineer — Open-source, local-first application security auditing CLI tool"
 readme = "README.md"
 requires-python = ">=3.11"
 license = {text = "Apache-2.0"}
 authors = [
-    {name = "Kavachly Contributors"}
+    {name = "AI Security Engineer Contributors"}
 ]
-keywords = ["security", "appsec", "sast", "secrets", "audit", "local-first", "vulnerability-scanner"]
+keywords = ["security", "ai-security", "ai-security-engineer", "appsec", "sast", "secrets", "audit", "local-first", "vulnerability-scanner"]
 classifiers = [
     "Development Status :: 3 - Alpha",
     "Intended Audience :: Developers",
@@ -36,7 +36,9 @@ dev = [
 ]
 
 [project.scripts]
-kavachly = "kavachly.cli:main"
+ai-security-engineer = "ai_security_engineer.cli:main"
+aisec = "ai_security_engineer.cli:main"
+kavachly = "ai_security_engineer.cli:main"
 
 [tool.setuptools.packages.find]
 where = ["src"]

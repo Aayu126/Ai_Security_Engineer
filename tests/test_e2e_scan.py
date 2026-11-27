@@ -7,8 +7,8 @@ from pathlib import Path
 import shutil
 from click.testing import CliRunner
 
-from kavachly.cli import main
-from kavachly.core.models import Category, Severity
+from ai_security_engineer.cli import main
+from ai_security_engineer.core.models import Category, Severity
 
 
 def test_e2e_scan_vulnerable_repo():
@@ -20,7 +20,7 @@ def test_e2e_scan_vulnerable_repo():
     assert result.exit_code == 0
 
     data = json.loads(result.output)
-    assert data["tool"] == "Kavachly"
+    assert data["tool"] == "AI Security Engineer"
     assert data["version"] == "0.1.0"
     assert data["stats"]["files_scanned"] >= 4
     assert data["stats"]["total_findings"] >= 6
@@ -51,7 +51,7 @@ def test_e2e_sarif_export():
 
     sarif = json.loads(result.output)
     assert sarif["version"] == "2.1.0"
-    assert sarif["runs"][0]["tool"]["driver"]["name"] == "Kavachly"
+    assert sarif["runs"][0]["tool"]["driver"]["name"] == "AI Security Engineer"
     assert len(sarif["runs"][0]["results"]) >= 6
 
 
@@ -77,5 +77,5 @@ def test_e2e_approval_remediation(tmp_path: Path):
     assert "yaml.safe_load(" in modified_code
 
     # Verify backup snapshot was created
-    backup_file = repo_copy / "app.py.kavachly.bak"
+    backup_file = repo_copy / "app.py.ai_security_engineer.bak"
     assert backup_file.is_file()

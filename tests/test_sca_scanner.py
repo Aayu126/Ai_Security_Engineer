@@ -3,7 +3,7 @@ Tests for SCA Dependency Scanner: lockfile parsing and offline advisory matching
 """
 
 from pathlib import Path
-from kavachly.scanners.sca.scanner import SCAScanner
+from ai_security_engineer.scanners.sca.scanner import SCAScanner
 
 
 def test_sca_requirements_vulnerabilities(tmp_path: Path):

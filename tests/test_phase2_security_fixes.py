@@ -14,8 +14,8 @@ from unittest.mock import MagicMock, patch
 import urllib.error
 import pytest
 
-from kavachly.ai.explainer import AIExplainer, NoRedirectHandler
-from kavachly.core.models import (
+from ai_security_engineer.ai.explainer import AIExplainer, NoRedirectHandler
+from ai_security_engineer.core.models import (
     Category,
     Confidence,
     Finding,
@@ -24,10 +24,10 @@ from kavachly.core.models import (
     ScanStats,
     Severity,
 )
-from kavachly.filesystem.walker import HardenedWalker
-from kavachly.scanners.sast.scanner import SASTScanner
-from kavachly.scanners.sca.advisory_db import AdvisoryDatabase
-from kavachly.scanners.sca.scanner import SCAScanner
+from ai_security_engineer.filesystem.walker import HardenedWalker
+from ai_security_engineer.scanners.sast.scanner import SASTScanner
+from ai_security_engineer.scanners.sca.advisory_db import AdvisoryDatabase
+from ai_security_engineer.scanners.sca.scanner import SCAScanner
 
 
 # ============================================================================

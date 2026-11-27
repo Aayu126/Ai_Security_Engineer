@@ -2,7 +2,7 @@
 Unit tests for core models, severity ranking, and SARIF export.
 """
 
-from kavachly.core.models import (
+from ai_security_engineer.core.models import (
     Category,
     Confidence,
     Finding,
@@ -78,7 +78,7 @@ def test_scan_result_stats_and_sarif():
     assert sarif["version"] == "2.1.0"
     assert len(sarif["runs"]) == 1
     driver = sarif["runs"][0]["tool"]["driver"]
-    assert driver["name"] == "Kavachly"
+    assert driver["name"] == "AI Security Engineer"
     assert len(driver["rules"]) == 1
     assert driver["rules"][0]["id"] == "SAST001"
     assert driver["rules"][0]["properties"]["cwe"] == "CWE-78"

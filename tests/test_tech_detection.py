@@ -3,7 +3,7 @@ Tests for technology and ecosystem detection.
 """
 
 from pathlib import Path
-from kavachly.detection.tech import TechDetector
+from ai_security_engineer.detection.tech import TechDetector
 
 
 def test_tech_detection_python_repo(tmp_path: Path):

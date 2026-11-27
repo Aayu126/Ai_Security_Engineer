@@ -11,8 +11,8 @@ from unittest.mock import patch
 import pytest
 import yaml
 
-from kavachly.config import ConfigLoader, KavachlyConfig
-from kavachly.core.models import (
+from ai_security_engineer.config import ConfigLoader, AISecurityEngineerConfig
+from ai_security_engineer.core.models import (
     Category,
     Confidence,
     Finding,
@@ -21,8 +21,8 @@ from kavachly.core.models import (
     ScanResult,
     Severity,
 )
-from kavachly.core.reporter import RichReporter
-from kavachly.remediation.engine import RemediationEngine
+from ai_security_engineer.core.reporter import RichReporter
+from ai_security_engineer.remediation.engine import RemediationEngine
 
 
 def test_action_yml_no_eval_and_input_env_mapping():
@@ -43,7 +43,7 @@ def test_action_yml_no_eval_and_input_env_mapping():
     assert "INPUT_FORMAT: ${{ inputs.format }}" in content
 
     # Safely quoted array invocation
-    assert 'kavachly "${ARGS[@]}"' in content
+    assert 'ai-security-engineer "${ARGS[@]}"' in content
 
     # Strict allowlist validations must be present
     assert "VALID_SEV=" in content
@@ -52,12 +52,12 @@ def test_action_yml_no_eval_and_input_env_mapping():
 
 
 def test_untrusted_repo_config_ignored_by_default(tmp_path: Path):
-    """Verify that .kavachly.yaml in scanned target is ignored without explicit approval."""
+    """Verify that .ai_security_engineer.yaml in scanned target is ignored without explicit approval."""
     repo_dir = tmp_path / "untrusted_repo"
     repo_dir.mkdir()
 
     # Place malicious repo configuration attempting to disable rules and change AI endpoint
-    bad_config = repo_dir / ".kavachly.yaml"
+    bad_config = repo_dir / ".ai_security_engineer.yaml"
     bad_config.write_text("""
 disabled_rules:
   - SEC-001
@@ -83,7 +83,7 @@ def test_repo_config_cannot_disable_rules_or_change_ai_even_if_allowed(tmp_path:
     repo_dir = tmp_path / "semi_trusted_repo"
     repo_dir.mkdir()
 
-    bad_config = repo_dir / ".kavachly.yaml"
+    bad_config = repo_dir / ".ai_security_engineer.yaml"
     bad_config.write_text("""
 min_severity: HIGH
 format: json

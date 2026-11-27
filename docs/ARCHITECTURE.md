@@ -1,6 +1,6 @@
-# 🏛️ Kavachly Architecture Guide
+# 🏛️ AI Security Engineer Architecture Guide
 
-This document describes the internal architecture, component design, and data flow of the Kavachly application security auditing CLI.
+This document describes the internal architecture, component design, and data flow of the AI Security Engineer application security auditing CLI.
 
 ---
 
@@ -45,18 +45,18 @@ flowchart TD
 
 ## 2. Core Modules Breakdown
 
-### `kavachly.filesystem`
+### `ai_security_engineer.filesystem`
 
 * **`HardenedWalker`:** Crawls directories while enforcing path containment (`is_relative_to(scan_root)`). Defends against symlink breakout attacks (CWE-59).
 * **`detector`:** Fast byte sniffing to detect binary headers and null bytes (`b'\x00'`) in the first 8KB of files, skipping non-text entries immediately.
 
-### `kavachly.scanners.secrets`
+### `ai_security_engineer.scanners.secrets`
 
 * **`SecretsScanner`:** Scans files line-by-line for credentials.
 * **`entropy`:** Calculates Shannon entropy to distinguish real randomized keys from natural language text.
 * **`masker`:** Automatically redacts secrets (e.g. `AKIA************ABCD`) to prevent sensitive credential leakage in terminal logs, JSON reports, or CI artifacts.
 
-### `kavachly.scanners.sast`
+### `ai_security_engineer.scanners.sast`
 
 * **`PythonASTSecurityVisitor`:** Pure Python `ast.NodeVisitor` inspecting syntax trees without execution:
   * Detects `subprocess` calls with `shell=True` (CWE-78).
@@ -68,14 +68,14 @@ flowchart TD
   * Detects web framework debug mode enabled in production (CWE-489).
   * Detects disabled SSL certificate verification `verify=False` (CWE-295).
 
-### `kavachly.scanners.sca`
+### `ai_security_engineer.scanners.sca`
 
 * **`LockfileParser`:** Static parser for `requirements.txt` and `package-lock.json`. Never invokes `pip`, `npm`, or other package managers.
 * **`AdvisoryDatabase`:** Offline advisory database checking known CVEs and recommending patched versions.
 
-### `kavachly.remediation`
+### `ai_security_engineer.remediation`
 
 * **`RecipeRegistry`:** Deterministic code replacement recipes.
 * **`DiffViewer`:** Computes unified diffs and formats them with Rich syntax highlighting.
-* **`BackupManager`:** Creates `.kavachly.bak` snapshot backups prior to file modifications.
+* **`BackupManager`:** Creates `.ai_security_engineer.bak` snapshot backups prior to file modifications.
 * **`RemediationEngine`:** Manages the interactive `[y/N]` approval loop, enforces strict target root containment (`file_path.is_relative_to(target_root)`), guards against symlink breakout attacks, verifies syntax with `ast.parse()`, and writes patched content atomically.

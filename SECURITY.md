@@ -1,6 +1,6 @@
-# 🔒 Security Policy for Kavachly
+# 🔒 Security Policy for AI Security Engineer
 
-Kavachly is designed to audit untrusted repositories safely. We consider vulnerabilities in Kavachly itself—especially issues allowing arbitrary command execution, path traversal, secret leakage, or denial of service—to be critical bugs.
+AI Security Engineer is designed to audit untrusted repositories safely. We consider vulnerabilities in AI Security Engineer itself—especially issues allowing arbitrary command execution, path traversal, secret leakage, or denial of service—to be critical bugs.
 
 ---
 
@@ -15,16 +15,16 @@ Kavachly is designed to audit untrusted repositories safely. We consider vulnera
 
 ## 2. Threat Profile & Core Defenses
 
-When you audit third-party or untrusted source code, Kavachly enforces the following defenses:
+When you audit third-party or untrusted source code, AI Security Engineer enforces the following defenses:
 
 1. **Zero Execution of Untrusted Code:**
-   Kavachly never executes `setup.py`, `pip install`, `npm install`, or external package manager build scripts. All analysis is performed via static AST parsing and text/JSON parsing.
+   AI Security Engineer never executes `setup.py`, `pip install`, `npm install`, or external package manager build scripts. All analysis is performed via static AST parsing and text/JSON parsing.
 2. **Untrusted Configuration Isolation (KAV-SEC-02, NEW-04):**
-   Kavachly **never** automatically loads `.kavachly.yaml` from a scanned repository. Repositories cannot disable security rules, lower severity thresholds, alter AI endpoints, or suppress scanning of directories via `ignored_paths`. Repository configurations require explicit developer approval (`--allow-repo-config`), and critical security controls remain permanently locked.
+   AI Security Engineer **never** automatically loads `.ai_security_engineer.yaml` from a scanned repository. Repositories cannot disable security rules, lower severity thresholds, alter AI endpoints, or suppress scanning of directories via `ignored_paths`. Repository configurations require explicit developer approval (`--allow-repo-config`), and critical security controls remain permanently locked.
 3. **Path Traversal & Anti-Symlink Containment (KAV-SEC-03, KAV-SEC-10):**
    All file paths are canonicalized (`Path.resolve()`) and validated with `is_relative_to(scan_root)`. Symlinks escaping the repository root are ignored with explicit warnings.
 4. **Approval-Based Remediation & Permission Preservation (KAV-SEC-12):**
-   Automated fixes are never applied silently. The CLI displays visual unified diffs, requires interactive approval (`[y/N]`), creates `.kavachly.bak` backups, pre-validates syntax, writes atomically via `os.replace`, and preserves original POSIX file permissions.
+   Automated fixes are never applied silently. The CLI displays visual unified diffs, requires interactive approval (`[y/N]`), creates `.ai_security_engineer.bak` backups, pre-validates syntax, writes atomically via `os.replace`, and preserves original POSIX file permissions.
 5. **Secret Redaction Across All Outputs (KAV-SEC-06):**
    Secrets matching curated signatures are masked (`AKIA************`) in terminal output, Markdown reports, JSON, SARIF, and outgoing local AI prompts.
 6. **AI SSRF, Proxy, & DNS Rebinding Defenses (KAV-SEC-05, NEW-02):**
@@ -36,7 +36,7 @@ When you audit third-party or untrusted source code, Kavachly enforces the follo
 
 ## 3. Reporting a Security Vulnerability
 
-If you discover a security vulnerability in Kavachly:
+If you discover a security vulnerability in AI Security Engineer:
 
 1. **Do not open a public GitHub issue.**
 2. Submit a confidential report through GitHub Private Vulnerability Reporting:

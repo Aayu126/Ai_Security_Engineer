@@ -16,8 +16,8 @@ import stat
 from unittest.mock import MagicMock, patch
 import pytest
 
-from kavachly.ai.explainer import AIExplainer
-from kavachly.core.models import (
+from ai_security_engineer.ai.explainer import AIExplainer
+from ai_security_engineer.core.models import (
     Category,
     Confidence,
     Finding,
@@ -26,11 +26,11 @@ from kavachly.core.models import (
     ScanStats,
     Severity,
 )
-from kavachly.remediation.engine import RemediationEngine
-from kavachly.scanners.sast.scanner import SASTScanner
-from kavachly.scanners.sca.advisory_db import AdvisoryDatabase
-from kavachly.scanners.sca.scanner import SCAScanner
-from kavachly.scanners.secrets.patterns import SECRET_PATTERNS
+from ai_security_engineer.remediation.engine import RemediationEngine
+from ai_security_engineer.scanners.sast.scanner import SASTScanner
+from ai_security_engineer.scanners.sca.advisory_db import AdvisoryDatabase
+from ai_security_engineer.scanners.sca.scanner import SCAScanner
+from ai_security_engineer.scanners.secrets.patterns import SECRET_PATTERNS
 
 
 # ============================================================================

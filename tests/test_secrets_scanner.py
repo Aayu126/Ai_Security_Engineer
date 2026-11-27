@@ -3,9 +3,9 @@ Tests for Secrets scanner: pattern matching, entropy, masking, and false positiv
 """
 
 from pathlib import Path
-from kavachly.scanners.secrets.entropy import calculate_shannon_entropy
-from kavachly.scanners.secrets.masker import mask_secret
-from kavachly.scanners.secrets.scanner import SecretsScanner
+from ai_security_engineer.scanners.secrets.entropy import calculate_shannon_entropy
+from ai_security_engineer.scanners.secrets.masker import mask_secret
+from ai_security_engineer.scanners.secrets.scanner import SecretsScanner
 
 
 def test_mask_secret():

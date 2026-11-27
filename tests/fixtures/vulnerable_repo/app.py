@@ -1,5 +1,5 @@
 """
-Sample vulnerable Python application for end-to-end Kavachly auditing tests.
+Sample vulnerable Python application for end-to-end AI Security Engineer auditing tests.
 """
 
 import hashlib

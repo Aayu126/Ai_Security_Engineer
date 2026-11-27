@@ -1,10 +1,10 @@
 """
-Tests for Kavachly CLI commands, options, and exit codes.
+Tests for AI Security Engineer CLI commands, options, and exit codes.
 """
 
 from click.testing import CliRunner
-from kavachly.cli import main
-from kavachly import __version__
+from ai_security_engineer.cli import main
+from ai_security_engineer import __version__
 
 
 def test_cli_version():

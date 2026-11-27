@@ -3,9 +3,9 @@ Tests for AI explainer: offline deterministic fallback, sanitization, and gracef
 """
 
 from click.testing import CliRunner
-from kavachly.ai.explainer import AIExplainer
-from kavachly.cli import main
-from kavachly.core.models import (
+from ai_security_engineer.ai.explainer import AIExplainer
+from ai_security_engineer.cli import main
+from ai_security_engineer.core.models import (
     Category,
     Confidence,
     Finding,

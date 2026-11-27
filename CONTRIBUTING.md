@@ -1,6 +1,6 @@
-# Contributing to Kavachly
+# Contributing to AI Security Engineer
 
-Thank you for your interest in contributing to **Kavachly**! We are building an open-source, local-first application security auditing CLI that developers can trust to scan their code safely and privately.
+Thank you for your interest in contributing to **AI Security Engineer**! We are building an open-source, local-first application security auditing CLI that developers can trust to scan their code safely and privately.
 
 ---
 
@@ -12,14 +12,14 @@ We are committed to providing a welcoming, inclusive, and harassment-free enviro
 
 ## 2. Security First Principle
 
-Because Kavachly is designed to analyze potentially adversarial, untrusted source code, **the security of Kavachly itself is our highest priority**:
+Because AI Security Engineer is designed to analyze potentially adversarial, untrusted source code, **the security of AI Security Engineer itself is our highest priority**:
 
 1. **No Untrusted Execution:** Never execute code, scripts, or build processes from scanned projects (e.g. no dynamic `eval`, no `setup.py` invocation, no running package managers).
 2. **Strict Argument Isolation:** Subprocess invocations (e.g. in `doctor`) must use list arguments with `shell=False` and safe timeouts.
 3. **No Unsanitized File Access:** All filesystem interactions must validate path boundaries with `Path.resolve()` and `is_relative_to(scan_root)`. Symlinks that point outside the repository must be detected and safely skipped.
 4. **Secret Redaction:** Any detected secret or token must be masked immediately and must never appear in plaintext in logs, terminal outputs, reports, or outgoing local AI prompts.
-5. **Zero Telemetry:** Kavachly must never make outbound network connections without explicit user consent.
-6. **Approval for Mutations:** Automated fixes must always require explicit developer confirmation (`[y/N]`), provide unified diffs, create backup snapshots (`.kavachly.bak`), and preserve file permissions.
+5. **Zero Telemetry:** AI Security Engineer must never make outbound network connections without explicit user consent.
+6. **Approval for Mutations:** Automated fixes must always require explicit developer confirmation (`[y/N]`), provide unified diffs, create backup snapshots (`.ai_security_engineer.bak`), and preserve file permissions.
 
 ---
 
@@ -35,7 +35,7 @@ Because Kavachly is designed to analyze potentially adversarial, untrusted sourc
 ```bash
 # Fork and clone the repository
 git clone https://github.com/Aayu126/-kavachly.git
-cd kavachly
+cd -kavachly
 
 # Create a virtual environment
 python -m venv .venv
@@ -46,7 +46,7 @@ source .venv/bin/activate
 # On Windows (PowerShell):
 .venv\Scripts\Activate.ps1
 
-# Install Kavachly in editable mode with development dependencies
+# Install AI Security Engineer in editable mode with development dependencies
 pip install -e ".[dev]"
 ```
 
@@ -75,11 +75,11 @@ All 80+ tests must pass. If you are on Windows, symlink privilege tests will be 
 
 When contributing a new SAST, SCA, or Secret detection rule:
 
-1. **Register the Rule:** Add the rule definition to `src/kavachly/core/models.py` or the appropriate scanner catalog with a unique identifier (`SEC-xxx`, `SAST-xxx`, `MISC-xxx`, `SCA-xxx`).
+1. **Register the Rule:** Add the rule definition to `src/ai_security_engineer/core/models.py` or the appropriate scanner catalog with a unique identifier (`SEC-xxx`, `SAST-xxx`, `MISC-xxx`, `SCA-xxx`).
 2. **Map to CWE:** Assign an accurate Common Weakness Enumeration (CWE) identifier.
 3. **Document in SUPPORTED_CHECKS.md:** Update `docs/SUPPORTED_CHECKS.md` with transparent disclosure of real-world limitations and detection boundaries.
 4. **Add Positive and Negative Tests:** Include regression tests verifying that vulnerable patterns are caught and safe patterns do not trigger false positives.
-5. **Deterministic Explanation:** Provide a clear, educational remediation explanation in `src/kavachly/ai/explainer.py`.
+5. **Deterministic Explanation:** Provide a clear, educational remediation explanation in `src/ai_security_engineer/ai/explainer.py`.
 
 ---
 
@@ -95,4 +95,4 @@ When contributing a new SAST, SCA, or Secret detection rule:
 
 ## 7. Reporting Security Vulnerabilities
 
-If you believe you have found a security vulnerability in Kavachly itself, please do **not** file a public issue. Follow our responsible disclosure process detailed in [SECURITY.md](SECURITY.md).
+If you believe you have found a security vulnerability in AI Security Engineer itself, please do **not** file a public issue. Follow our responsible disclosure process detailed in [SECURITY.md](SECURITY.md).

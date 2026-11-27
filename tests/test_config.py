@@ -3,20 +3,20 @@ Tests for safe YAML configuration loading and security controls.
 """
 
 from pathlib import Path
-from kavachly.config import ConfigLoader, KavachlyConfig
-from kavachly.core.models import Severity
+from ai_security_engineer.config import ConfigLoader, AISecurityEngineerConfig
+from ai_security_engineer.core.models import Severity
 
 
 def test_default_config_fallback(tmp_path: Path):
     cfg = ConfigLoader.load(scan_root=tmp_path)
-    assert isinstance(cfg, KavachlyConfig)
+    assert isinstance(cfg, AISecurityEngineerConfig)
     assert cfg.min_severity == Severity.LOW
     assert cfg.fail_on == Severity.HIGH
     assert cfg.max_file_size_bytes == 5 * 1024 * 1024
 
 
 def test_valid_yaml_config(tmp_path: Path):
-    cfg_file = tmp_path / ".kavachly.yaml"
+    cfg_file = tmp_path / ".ai_security_engineer.yaml"
     cfg_file.write_text("""
 min_severity: HIGH
 fail_on: CRITICAL
@@ -50,6 +50,6 @@ def test_safe_load_prevents_code_execution(tmp_path: Path):
 
     # safe_load must raise a constructor error or fail safely without executing
     cfg = ConfigLoader.load(config_path=malicious_yaml)
-    assert isinstance(cfg, KavachlyConfig)
+    assert isinstance(cfg, AISecurityEngineerConfig)
     # The default config must be returned safely
     assert cfg.min_severity == Severity.LOW

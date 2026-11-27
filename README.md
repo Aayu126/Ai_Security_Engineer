@@ -1,7 +1,7 @@
-# Kavachly
+# AI Security Engineer
 
 <p align="center">
-  <img src="assets/kavachly-banner.svg" alt="Kavachly — Build Fast. Secure Smarter." width="100%">
+  <img src="assets/ai-security-engineer-banner.svg" alt="AI Security Engineer — Build Fast. Secure Smarter." width="100%">
 </p>
 
 <p align="center">
@@ -19,20 +19,20 @@
 </p>
 
 <p align="center">
-  ⭐ <strong>If you find Kavachly helpful, please consider giving it a star on GitHub — it helps more developers discover local-first security!</strong> ⭐
+  ⭐ <strong>If you find AI Security Engineer helpful, please consider giving it a star on GitHub — it helps more developers discover local-first security!</strong> ⭐
 </p>
 
 ---
 
-## What is Kavachly?
+## What is AI Security Engineer?
 
-Kavachly is an open-source, local-first application security command-line tool. It audits repositories for hardcoded credentials, static code vulnerabilities in Python, known security issues in dependencies, and common infrastructure misconfigurations.
+AI Security Engineer is an open-source, local-first application security command-line tool. It audits repositories for hardcoded credentials, static code vulnerabilities in Python, known security issues in dependencies, and common infrastructure misconfigurations.
 
-Kavachly runs entirely on your local computer or inside your CI/CD pipelines. It does not send source code, configuration files, or credentials to external clouds or third-party servers.
+AI Security Engineer runs entirely on your local computer or inside your CI/CD pipelines. It does not send source code, configuration files, or credentials to external clouds or third-party servers.
 
 ### Supported Ecosystems & Platforms
 
-| Ecosystem / Platform | Scope in Kavachly | Supported Technologies |
+| Ecosystem / Platform | Scope in AI Security Engineer | Supported Technologies |
 | :--- | :--- | :--- |
 | **Python** | Pure AST Security Scanning & Manifest Audits | <img src="https://img.shields.io/badge/Python-3776AB?style=flat-square&amp;logo=python&amp;logoColor=white" alt="Python"> <img src="https://img.shields.io/badge/pip-3775A9?style=flat-square&amp;logo=pypi&amp;logoColor=white" alt="pip"> |
 | **Node.js** | Static Manifest Parsing (`package-lock.json`) | <img src="https://img.shields.io/badge/Node.js-339933?style=flat-square&amp;logo=nodedotjs&amp;logoColor=white" alt="Node.js"> <img src="https://img.shields.io/badge/npm-CB3837?style=flat-square&amp;logo=npm&amp;logoColor=white" alt="npm"> |
@@ -42,13 +42,13 @@ Kavachly runs entirely on your local computer or inside your CI/CD pipelines. It
 
 ---
 
-## Why Kavachly?
+## Why AI Security Engineer?
 
 Securing software early should be fast, private, and safe:
 
 * **Local-first and zero telemetry:** Scans run entirely offline. Your source code, secret keys, and scan reports never leave your machine.
-* **Safe auditing of untrusted code:** Security tools frequently scan third-party code, open-source forks, or unfamiliar repositories. Kavachly treats scanned code as untrusted input. It never executes build scripts (`setup.py`, `npm install`), ignores untrusted repository configurations by default, enforces path boundary guards, and skips binary or oversized files.
-* **Approval-based remediation:** Automated fixes are never applied silently. Kavachly shows syntax-highlighted unified diffs, asks for explicit confirmation before changing any file, creates safety backups (`.kavachly.bak`), pre-checks syntax, and preserves original file permissions.
+* **Safe auditing of untrusted code:** Security tools frequently scan third-party code, open-source forks, or unfamiliar repositories. AI Security Engineer treats scanned code as untrusted input. It never executes build scripts (`setup.py`, `npm install`), ignores untrusted repository configurations by default, enforces path boundary guards, and skips binary or oversized files.
+* **Approval-based remediation:** Automated fixes are never applied silently. AI Security Engineer shows syntax-highlighted unified diffs, asks for explicit confirmation before changing any file, creates safety backups (`.ai_security_engineer.bak`), pre-checks syntax, and preserves original file permissions.
 
 ---
 
@@ -80,7 +80,7 @@ Securing software early should be fast, private, and safe:
 
 ---
 
-## How Kavachly Works
+## How AI Security Engineer Works
 
 ```text
 Target Directory or File
@@ -122,13 +122,13 @@ Target Directory or File
 │       5. Remediation Engine          │
 │  - Interactive [y/N] diff preview    │
 │  - AST syntax pre-validation         │
-│  - .kavachly.bak safety backups      │
+│  - .ai_security_engineer.bak safety backups      │
 │  - Atomic write & permission restore │
 └──────────────────────────────────────┘
 ```
 
 1. **Hardened Walker:** Safely collects files in the target directory while ignoring `.git`, `node_modules`, and `.venv`. Files larger than 5 MB, binary files, and symlinks pointing outside the repository root are safely skipped.
-2. **Safe Configuration Loader:** Checks for configuration. Untrusted `.kavachly.yaml` files inside the scanned repository are ignored by default so malicious projects cannot suppress rules or redirect endpoints.
+2. **Safe Configuration Loader:** Checks for configuration. Untrusted `.ai_security_engineer.yaml` files inside the scanned repository are ignored by default so malicious projects cannot suppress rules or redirect endpoints.
 3. **Audit Engine:** Runs the Secret, SAST, SCA, and Misconfiguration scanners against the collected files.
 4. **Normalizer & Reporter:** Deduplicates findings, masks sensitive tokens, and outputs results in your chosen format.
 5. **Remediation Engine:** When requested, presents unified diffs for auto-fixable issues, asks for approval, creates backups, pre-validates syntax, and atomically applies verified fixes.
@@ -140,7 +140,7 @@ Target Directory or File
 * **Python:** Python 3.11, 3.12, or 3.13.
 * **Operating System:** Linux, macOS, or Windows.
 * **Dependencies:** `click`, `rich`, `packaging`, and `pyyaml` (automatically installed).
-* **Optional:** Git (for environment health checks in `kavachly doctor`).
+* **Optional:** Git (for environment health checks in `ai-security-engineer doctor`).
 
 ---
 
@@ -148,7 +148,7 @@ Target Directory or File
 
 ### From Source (All Platforms)
 
-Clone the repository and install Kavachly:
+Clone the repository and install AI Security Engineer:
 
 ```bash
 # Clone the repository
@@ -164,13 +164,13 @@ source .venv/bin/activate
 python -m venv .venv
 .venv\Scripts\Activate.ps1
 
-# Install Kavachly
+# Install AI Security Engineer
 pip install .
 ```
 
 ### For Development
 
-To install Kavachly in editable mode with development and testing dependencies:
+To install AI Security Engineer in editable mode with development and testing dependencies:
 
 ```bash
 pip install -e ".[dev]"
@@ -179,7 +179,7 @@ pip install -e ".[dev]"
 Verify that the installation succeeded:
 
 ```bash
-kavachly --version
+ai-security-engineer --version
 ```
 
 ---
@@ -190,56 +190,56 @@ Run these commands to start auditing right away:
 
 ```bash
 # Audit the current directory
-kavachly scan
+ai-security-engineer scan
 
 # Audit a specific folder
-kavachly scan path/to/project
+ai-security-engineer scan path/to/project
 
 # View the full catalog of registered security rules
-kavachly rules
+ai-security-engineer rules
 
 # Run diagnostic health checks on your installation
-kavachly doctor
+ai-security-engineer doctor
 
 # Detect languages, frameworks, and lockfiles
-kavachly detect
+ai-security-engineer detect
 
 # Preview automated fixes without changing any files
-kavachly fix --dry-run
+ai-security-engineer fix --dry-run
 ```
 
 ---
 
 ## CLI Commands and Examples
 
-### 1. `kavachly scan`
+### 1. `ai-security-engineer scan`
 
 Audits a local directory or file for security findings.
 
 ```bash
 # Audit with default settings (table output, report LOW severity and above)
-kavachly scan
+ai-security-engineer scan
 
 # Report only HIGH and CRITICAL severity issues
-kavachly scan . --severity HIGH
+ai-security-engineer scan . --severity HIGH
 
 # Export a SARIF 2.1.0 report for GitHub Code Scanning
-kavachly scan . --format sarif --output results.sarif
+ai-security-engineer scan . --format sarif --output results.sarif
 
 # Export a structured JSON report
-kavachly scan . --format json --output report.json
+ai-security-engineer scan . --format json --output report.json
 
 # Export a human-readable Markdown report
-kavachly scan . --format markdown --output report.md
+ai-security-engineer scan . --format markdown --output report.md
 
 # Enforce a CI quality gate: exit with code 1 if HIGH or CRITICAL issues exist
-kavachly scan . --fail-on HIGH
+ai-security-engineer scan . --fail-on HIGH
 
 # Audit and interactively prompt to apply verified code fixes
-kavachly scan . --fix
+ai-security-engineer scan . --fix
 
 # Load a trusted custom configuration file
-kavachly scan . --config my-trusted-config.yaml
+ai-security-engineer scan . --config my-trusted-config.yaml
 ```
 
 **Options for `scan`:**
@@ -248,73 +248,73 @@ kavachly scan . --config my-trusted-config.yaml
 * `-f, --format [table|json|sarif|markdown]`: Report format (default: `table`).
 * `-o, --output FILE`: File path to write the report output.
 * `--fail-on [CRITICAL|HIGH|MEDIUM|LOW|NONE]`: Exit with code 1 if issues at or above this severity are found (default: `HIGH`).
-* `-c, --config FILE`: Path to a trusted `.kavachly.yaml` configuration file.
+* `-c, --config FILE`: Path to a trusted `.ai_security_engineer.yaml` configuration file.
 * `--allow-repo-config`: Allow loading repository-level configuration (security controls remain locked).
 * `--fix`: Interactively prompt to apply verified remediations.
 
 ---
 
-### 2. `kavachly detect`
+### 2. `ai-security-engineer detect`
 
 Analyzes and displays detected programming languages, dependency lockfiles, Docker usage, and CI/CD workflows:
 
 ```bash
-kavachly detect
-kavachly detect path/to/project
+ai-security-engineer detect
+ai-security-engineer detect path/to/project
 ```
 
 ---
 
-### 3. `kavachly rules`
+### 3. `ai-security-engineer rules`
 
 Lists all 27 registered security rules, their categories, default severities, titles, and CWE classifications:
 
 ```bash
-kavachly rules
+ai-security-engineer rules
 ```
 
 ---
 
-### 4. `kavachly doctor`
+### 4. `ai-security-engineer doctor`
 
 Runs an automated diagnostic health check on your environment, verifying Python runtime version, Git binary availability, scanner components, advisory database records, and filesystem read/write permissions:
 
 ```bash
-kavachly doctor
+ai-security-engineer doctor
 ```
 
 ---
 
-### 5. `kavachly explain`
+### 5. `ai-security-engineer explain`
 
 Provides a clear, educational explanation of a specific rule ID, describing the risk, potential impact, and recommended remediation:
 
 ```bash
 # View deterministic explanation for command injection
-kavachly explain SAST-001
+ai-security-engineer explain SAST-001
 
 # View deterministic explanation for hardcoded AWS keys
-kavachly explain SEC-001
+ai-security-engineer explain SEC-001
 
 # Optionally request extended advice from a local loopback model (if running)
-kavachly explain SAST-001 --ai
+ai-security-engineer explain SAST-001 --ai
 ```
 
 ---
 
-### 6. `kavachly fix`
+### 6. `ai-security-engineer fix`
 
 Previews and applies verified, rule-based code fixes with safety guarantees:
 
 ```bash
 # Preview proposed diffs without modifying files
-kavachly fix --dry-run
+ai-security-engineer fix --dry-run
 
 # Interactively review each proposed fix with [y/N] prompts
-kavachly fix
+ai-security-engineer fix
 
 # Apply all validated fixes non-interactively (useful for CI/CD)
-kavachly fix --yes
+ai-security-engineer fix --yes
 ```
 
 ---
@@ -322,7 +322,7 @@ kavachly fix --yes
 ## Example Scan Output
 
 <p align="center">
-  <img src="assets/kavachly-demo.svg" alt="Kavachly Terminal Audit Demo" width="100%">
+  <img src="assets/ai-security-engineer-demo.svg" alt="AI Security Engineer Terminal Audit Demo" width="100%">
 </p>
 
 Below is an example of the terminal output generated when auditing a vulnerable project:
@@ -400,7 +400,7 @@ Duration: 0.117s | Files: 4
 
 ## Supported Reports and Output Formats
 
-Kavachly supports four output formats:
+AI Security Engineer supports four output formats:
 
 * **Terminal Table (`--format table`):** Colored terminal cards displaying finding location, confidence, severity, CWE tag, and masked code snippet. Untrusted text is escaped against terminal markup injection.
 * **JSON (`--format json`):** Machine-readable format containing full scan statistics, tool version, and structured finding dictionaries.
@@ -409,7 +409,7 @@ Kavachly supports four output formats:
 
 ### GitHub Code Scanning Integration
 
-To upload Kavachly results directly to GitHub Security Alerts:
+To upload AI Security Engineer results directly to GitHub Security Alerts:
 
 ```yaml
 name: Security Audit
@@ -433,50 +433,50 @@ jobs:
         with:
           python-version: "3.13"
 
-      - name: Install Kavachly
-        run: pip install kavachly
+      - name: Install AI Security Engineer
+        run: pip install ai-security-engineer
 
       - name: Run Security Audit
-        run: kavachly scan . --format sarif --output kavachly-results.sarif --fail-on HIGH
+        run: ai-security-engineer scan . --format sarif --output ai-security-engineer-results.sarif --fail-on HIGH
 
       - name: Upload to GitHub Code Scanning
         uses: github/codeql-action/upload-sarif@v3
         if: always()
         with:
-          sarif_file: kavachly-results.sarif
-          category: kavachly-scanner
+          sarif_file: ai-security-engineer-results.sarif
+          category: ai-security-engineer-scanner
 ```
 
 ---
 
 ## Optional Local AI Explanation Feature
 
-Kavachly operates **100% offline** by default without any AI requirement, network connection, or external service.
+AI Security Engineer operates **100% offline** by default without any AI requirement, network connection, or external service.
 
-If you have a local large language model service running on your machine (such as a local Ollama server running `llama3.2` on port 11434), you can optionally pass the `--ai` flag to `kavachly explain` for extended advice:
+If you have a local large language model service running on your machine (such as a local Ollama server running `llama3.2` on port 11434), you can optionally pass the `--ai` flag to `ai-security-engineer explain` for extended advice:
 
 ```bash
-kavachly explain SAST-001 --ai
+ai-security-engineer explain SAST-001 --ai
 ```
 
 ### Security & Privacy Protections for AI Requests
 
 When the `--ai` flag is enabled:
 
-* **Strict loopback isolation:** Kavachly only connects to local loopback addresses (`127.0.0.1` or `::1`). External cloud endpoints are rejected.
+* **Strict loopback isolation:** AI Security Engineer only connects to local loopback addresses (`127.0.0.1` or `::1`). External cloud endpoints are rejected.
 * **DNS rebinding defense:** Hostnames are resolved and connection sockets are pinned to the verified loopback IP address.
 * **Ambient proxy bypass:** System environment proxies (`HTTP_PROXY`, `ALL_PROXY`) are explicitly bypassed to prevent local prompts from being routed through external network proxies.
 * **No redirects:** HTTP redirects are blocked using a strict redirect rejection handler.
 * **Pre-prompt secret redaction:** All detected secrets and credentials are automatically masked *before* prompt generation.
 * **Prompt injection containment:** Untrusted code snippets are wrapped in strict delimiters so malicious code comments cannot hijack the explanation request.
-* **Safe fallback:** If the local model is offline or unreachable, Kavachly falls back instantly to its built-in deterministic explanations without raising errors.
+* **Safe fallback:** If the local model is offline or unreachable, AI Security Engineer falls back instantly to its built-in deterministic explanations without raising errors.
 
 ---
 
 ## Security and Privacy Principles
 
-1. **Zero Telemetry:** Kavachly contains no analytics, phone-home mechanisms, or tracking beacons. Audits run purely on your local machine.
-2. **Untrusted Code Safety:** Kavachly analyzes source code statically. It never runs package install hooks, build files, or shell commands from scanned code.
+1. **Zero Telemetry:** AI Security Engineer contains no analytics, phone-home mechanisms, or tracking beacons. Audits run purely on your local machine.
+2. **Untrusted Code Safety:** AI Security Engineer analyzes source code statically. It never runs package install hooks, build files, or shell commands from scanned code.
 3. **Secret Redaction:** Discovered secrets are masked immediately upon detection. Plaintext credentials are never saved in reports, output on the terminal, or transmitted across local sockets.
 4. **Approval for File Changes:** Auto-fix commands never modify code silently. They require interactive confirmation (`[y/N]`), validate syntax with `ast.parse()`, create local backups, and preserve file permissions.
 5. **Path Boundary Containment:** Filesystem operations are constrained to the target directory. Symlinks resolving outside the repository root are safely skipped.
@@ -485,7 +485,7 @@ When the `--ai` flag is enabled:
 
 ## Current Limitations
 
-Kavachly adheres to transparent disclosure of what it can and cannot detect:
+AI Security Engineer adheres to transparent disclosure of what it can and cannot detect:
 
 * **AST Language Scope:** Abstract Syntax Tree scanning in v0.1.0 is implemented for Python. Non-Python files are inspected for secrets, cleartext HTTP, and Docker configurations, but not AST-level logic.
 * **Curated Offline SCA:** The embedded dependency vulnerability database contains 8 high-impact advisories for common libraries (`requests`, `urllib3`, `flask`, `jinja2`, `cryptography`, `lodash`, `axios`, `jsonwebtoken`). It is designed as an offline demonstration subset and does not replace live vulnerability databases (such as NVD or OSV). Dependencies not in this set are not guaranteed secure.
@@ -523,10 +523,10 @@ Contributions are welcome! Please read our [Contributing Guide](CONTRIBUTING.md)
 
 ## Security Vulnerability Reporting
 
-If you find a security vulnerability in Kavachly itself, please do not open a public issue. Follow our responsible disclosure process in [SECURITY.md](SECURITY.md) and report it via [GitHub Private Vulnerability Reporting](https://github.com/Aayu126/-kavachly/security/advisories/new).
+If you find a security vulnerability in AI Security Engineer itself, please do not open a public issue. Follow our responsible disclosure process in [SECURITY.md](SECURITY.md) and report it via [GitHub Private Vulnerability Reporting](https://github.com/Aayu126/-kavachly/security/advisories/new).
 
 ---
 
 ## License
 
-Kavachly is licensed under the [Apache License, Version 2.0](LICENSE).
+AI Security Engineer is licensed under the [Apache License, Version 2.0](LICENSE).

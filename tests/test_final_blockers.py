@@ -13,10 +13,10 @@ from unittest.mock import patch, MagicMock
 from click.testing import CliRunner
 import pytest
 
-from kavachly.cli import main
-from kavachly.config import ConfigLoader, KavachlyConfig
-from kavachly.ai.explainer import AIExplainer, NoRedirectHandler
-from kavachly.core.models import Finding, Category, Severity, Confidence, Location
+from ai_security_engineer.cli import main
+from ai_security_engineer.config import ConfigLoader, AISecurityEngineerConfig
+from ai_security_engineer.ai.explainer import AIExplainer, NoRedirectHandler
+from ai_security_engineer.core.models import Finding, Category, Severity, Confidence, Location
 
 
 # ==============================================================================
@@ -32,7 +32,7 @@ def test_action_yml_uses_double_dash_delimiter_for_target():
     # Options must be specified before the delimiter
     assert 'ARGS+=("--" "$INPUT_TARGET")' in content
     # Invocation must use safely quoted array
-    assert 'kavachly "${ARGS[@]}"' in content
+    assert 'ai-security-engineer "${ARGS[@]}"' in content
 
 
 def test_cli_double_dash_prevents_flag_hijacking_from_target(tmp_path: Path):
@@ -157,8 +157,8 @@ def test_untrusted_repo_config_cannot_modify_ignored_paths(tmp_path: Path):
     repo_dir = tmp_path / "repo_with_ignore_bypass"
     repo_dir.mkdir()
 
-    # Attacker crafts .kavachly.yaml in repo attempting to ignore "src" and "lib"
-    bad_config = repo_dir / ".kavachly.yaml"
+    # Attacker crafts .ai_security_engineer.yaml in repo attempting to ignore "src" and "lib"
+    bad_config = repo_dir / ".ai_security_engineer.yaml"
     bad_config.write_text("""
 min_severity: MEDIUM
 ignored_paths:

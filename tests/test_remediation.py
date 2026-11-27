@@ -5,11 +5,11 @@ Tests for approval-based remediation: diffs, backups, atomic writes, and recipes
 from pathlib import Path
 from click.testing import CliRunner
 
-from kavachly.cli import main
-from kavachly.remediation.backup import BackupManager
-from kavachly.remediation.diff import DiffViewer
-from kavachly.remediation.engine import RemediationEngine
-from kavachly.remediation.recipes import RecipeRegistry
+from ai_security_engineer.cli import main
+from ai_security_engineer.remediation.backup import BackupManager
+from ai_security_engineer.remediation.diff import DiffViewer
+from ai_security_engineer.remediation.engine import RemediationEngine
+from ai_security_engineer.remediation.recipes import RecipeRegistry
 
 
 def test_unified_diff_generation():
@@ -28,7 +28,7 @@ def test_backup_and_restore(tmp_path: Path):
 
     backup = BackupManager.create_backup(target)
     assert backup.is_file()
-    assert backup.name == "sample.py.kavachly.bak"
+    assert backup.name == "sample.py.ai_security_engineer.bak"
     assert backup.read_text(encoding="utf-8") == "initial = True\n"
 
     # Modify original

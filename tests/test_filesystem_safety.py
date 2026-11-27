@@ -6,8 +6,8 @@ Guarantees anti-traversal, symlink containment, and resource protection.
 from pathlib import Path
 import pytest
 
-from kavachly.filesystem.detector import is_binary_file, is_safe_file_size
-from kavachly.filesystem.walker import HardenedWalker
+from ai_security_engineer.filesystem.detector import is_binary_file, is_safe_file_size
+from ai_security_engineer.filesystem.walker import HardenedWalker
 
 
 def test_is_binary_file_detection(tmp_path: Path):
