@@ -186,3 +186,49 @@ ignored_paths:
 
     cfg_trusted = ConfigLoader.load(config_path=admin_config)
     assert "approved_vendor_dir" in cfg_trusted.ignored_paths
+
+
+# ==============================================================================
+# NEW-05: Exactly 44 Rules Registered and Implemented
+# ==============================================================================
+
+def test_all_44_rules_are_registered_and_have_valid_metadata():
+    """Verify that exactly 44 rules are registered across all engines with complete metadata."""
+    from ai_security_engineer.core.engine import AuditEngine
+    engine = AuditEngine()
+    rules = engine.get_all_rules()
+    assert len(rules) == 44, f"Expected 44 registered rules, found {len(rules)}: {[r.rule_id for r in rules]}"
+
+    rule_ids = {r.rule_id for r in rules}
+    # 1. Secrets (9 rules: SEC-001 through SEC-009)
+    for i in range(1, 10):
+        assert f"SEC-00{i}" in rule_ids, f"Missing SEC-00{i}"
+
+    # 2. Python SAST (16 rules: SAST-001 through SAST-016)
+    for i in range(1, 17):
+        assert f"SAST-{i:03d}" in rule_ids, f"Missing SAST-{i:03d}"
+
+    # 3. Mobile AppSec (4 rules: MOB-001 through MOB-004)
+    for i in range(1, 5):
+        assert f"MOB-00{i}" in rule_ids, f"Missing MOB-00{i}"
+
+    # 4. Misconfigurations (6 rules: MISC-001 through MISC-006)
+    for i in range(1, 7):
+        assert f"MISC-00{i}" in rule_ids, f"Missing MISC-00{i}"
+
+    # 5. SCA (9 rules: 8 curated CVEs + 1 unsupported manifest notice)
+    curated_cves = [
+        "SCA-CVE-2023-32681", "SCA-CVE-2023-45803", "SCA-CVE-2023-30861",
+        "SCA-CVE-2024-22195", "SCA-CVE-2023-49083", "SCA-CVE-2021-23337",
+        "SCA-CVE-2024-39338", "SCA-CVE-2022-23529", "SCA-UNSUPPORTED-MANIFEST"
+    ]
+    for cve_rule in curated_cves:
+        assert cve_rule in rule_ids, f"Missing {cve_rule}"
+
+    # Validate that every rule has valid non-empty fields
+    for r in rules:
+        assert r.rule_id and len(r.rule_id) > 0
+        assert r.title and len(r.title) > 0
+        assert r.description and len(r.description) > 0
+        assert r.cwe and r.cwe.startswith("CWE-")
+
