@@ -89,6 +89,20 @@ SECRET_PATTERNS: List[SecretPattern] = [
         confidence=Confidence.MEDIUM,
         min_entropy=4.2,
     ),
+    SecretPattern(
+        rule_id="SEC-009",
+        title="Exposed Database Connection URI or Supabase Service Role Key",
+        description="Found hardcoded database connection URI with credentials or Supabase service_role admin secret key.",
+        pattern=re.compile(
+            r"(\b(?:postgres(?:ql)?|mongodb(?:\+srv)?|mysql|redis)://[^\s:'\"]+:[^\s@'\"]+@[^\s/'\"]+/[^\s'\"?#]+"
+            r"|\bsbp_[a-zA-Z0-9]{32,48}\b"
+            r"|(?:supabase_service_role|service_role_key|supabase_service_key)\s*[:=]\s*['\"][a-zA-Z0-9_\-\.]{30,}['\"])",
+            re.IGNORECASE,
+        ),
+        severity=Severity.CRITICAL,
+        confidence=Confidence.HIGH,
+        min_entropy=0.0,
+    ),
 ]
 
 FALSE_POSITIVE_HINTS = {

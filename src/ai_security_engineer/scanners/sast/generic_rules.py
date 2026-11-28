@@ -40,4 +40,15 @@ GENERIC_RULES = [
         "cwe": "CWE-319",
         "applies_to": {"config", "code"},
     },
+    {
+        "rule_id": "MISC-003",
+        "title": "Session Replay Tool Recording Sensitive Inputs (PII Leakage Risk)",
+        "description": "Session replay script (Hotjar/PostHog/Clarity) included without strict input and keystroke masking, exposing passwords and personal data in violation of DPDP Act.",
+        "pattern": re.compile(r"(?i)(?:https?://(?:static\.hotjar\.com|clarity\.ms/tag|app\.posthog\.com|cdn\.heapanalytics\.com)|posthog\.init\([^)]*(?:mask_all_text\s*:\s*false|mask_all_element_attributes\s*:\s*false))"),
+        "severity": Severity.HIGH,
+        "confidence": Confidence.HIGH,
+        "category": Category.MISCONFIG,
+        "cwe": "CWE-359",
+        "applies_to": {"config", "code", "template"},
+    },
 ]

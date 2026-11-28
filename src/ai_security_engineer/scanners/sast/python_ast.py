@@ -62,6 +62,441 @@ class PythonASTSecurityVisitor(ast.NodeVisitor):
 
         self.generic_visit(node)
 
+    def visit_FunctionDef(self, node: ast.FunctionDef) -> None:
+        self._check_function_routes_and_security(node)
+        self.generic_visit(node)
+
+    def visit_AsyncFunctionDef(self, node: ast.AsyncFunctionDef) -> None:
+        self._check_function_routes_and_security(node)
+        self.generic_visit(node)
+
+    def visit_ExceptHandler(self, node: ast.ExceptHandler) -> None:
+        self._check_verbose_error_leakage(node)
+        self.generic_visit(node)
+
+    def visit_ClassDef(self, node: ast.ClassDef) -> None:
+        self._check_minor_consent_in_model(node)
+        self.generic_visit(node)
+
+    def _check_function_routes_and_security(self, node: ast.FunctionDef | ast.AsyncFunctionDef) -> None:
+        # SAST-009: Missing Rate Limiting on API Route
+        self._check_missing_rate_limiting(node)
+        # SAST-010: Missing File Upload Size Limit
+        self._check_unbounded_file_upload(node)
+        # SAST-011: Broken Object Level Authorization (BOLA / IDOR)
+        self._check_bola_idor(node)
+
+    def _is_route_decorator(self, dec: ast.AST) -> tuple[bool, str, str]:
+        """Returns (is_route, method_or_attr, route_path)."""
+        if isinstance(dec, ast.Call):
+            func = dec.func
+            attr = ""
+            if isinstance(func, ast.Attribute):
+                attr = func.attr.lower()
+            elif isinstance(func, ast.Name):
+                attr = func.id.lower()
+            
+            if attr in {"get", "post", "put", "delete", "patch", "route", "api_route"}:
+                route_path = ""
+                if dec.args and isinstance(dec.args[0], ast.Constant) and isinstance(dec.args[0].value, str):
+                    route_path = dec.args[0].value
+                return True, attr, route_path
+        elif isinstance(dec, ast.Attribute) and dec.attr.lower() in {"route", "get", "post", "put", "delete", "patch"}:
+            return True, dec.attr.lower(), ""
+        return False, "", ""
+
+    def _check_missing_rate_limiting(self, node: ast.FunctionDef | ast.AsyncFunctionDef) -> None:
+        """
+        SAST-009 (CWE-770): Missing API Rate Limiting.
+        Identifies state-changing or sensitive API routes that lack rate-limiting decorators or middleware.
+        """
+        is_route = False
+        route_attr = ""
+        route_path = ""
+        has_rate_limit = False
+
+        for dec in node.decorator_list:
+            is_r, attr, path = self._is_route_decorator(dec)
+            if is_r:
+                is_route = True
+                route_attr = attr
+                route_path = path
+
+            # Check if rate limiter decorator is attached (e.g. @limiter.limit(...), @rate_limit, @ratelimit)
+            dec_str = ""
+            if isinstance(dec, ast.Call):
+                if isinstance(dec.func, ast.Attribute):
+                    dec_str = dec.func.attr.lower()
+                elif isinstance(dec.func, ast.Name):
+                    dec_str = dec.func.id.lower()
+            elif isinstance(dec, ast.Attribute):
+                dec_str = dec.attr.lower()
+            elif isinstance(dec, ast.Name):
+                dec_str = dec.id.lower()
+
+            if "limit" in dec_str or "throttle" in dec_str or "ratelimit" in dec_str:
+                has_rate_limit = True
+
+        if not is_route or has_rate_limit:
+            return
+
+        # Check if sensitive or state-modifying endpoint
+        sensitive_keywords = {
+            "login", "auth", "token", "register", "signup", "reset", "password",
+            "otp", "pay", "checkout", "upload", "submit", "transfer", "api"
+        }
+        func_name_lower = node.name.lower()
+        path_lower = route_path.lower()
+
+        is_sensitive = (
+            route_attr in {"post", "put", "delete", "patch"}
+            or any(kw in func_name_lower for kw in sensitive_keywords)
+            or any(kw in path_lower for kw in sensitive_keywords)
+        )
+
+        if is_sensitive:
+            snippet = self._get_snippet(node)
+            self.findings.append(
+                Finding(
+                    rule_id="SAST-009",
+                    title="Missing API Rate Limiting on Sensitive Endpoint",
+                    description=(
+                        f"Route '{node.name}' handles sensitive or state-mutating requests without rate limiting. "
+                        "Unrestricted endpoints are vulnerable to credential stuffing, spamming, and Denial-of-Service (DoS)."
+                    ),
+                    severity=Severity.HIGH,
+                    confidence=Confidence.HIGH,
+                    category=Category.SAST,
+                    location=Location(
+                        file_path=self.file_path_str,
+                        line_start=node.lineno,
+                        snippet=snippet,
+                    ),
+                    cwe="CWE-770",
+                    remediation=RemediationRecipe(
+                        recipe_id="RECIPE-ADD-RATE-LIMIT",
+                        title="Add rate limiting decorator (@limiter.limit)",
+                        description="Decorate sensitive endpoints with @limiter.limit('5/minute') or apply API gateway throttling.",
+                        target_line_start=node.lineno,
+                        can_auto_fix=False,
+                    ),
+                )
+            )
+
+    def _check_unbounded_file_upload(self, node: ast.FunctionDef | ast.AsyncFunctionDef) -> None:
+        """
+        SAST-010 (CWE-400): Missing File Upload Size Limit.
+        Detects file upload handlers that do not enforce a maximum payload/file size check.
+        """
+        has_file_upload = False
+
+        # 1. FastAPI UploadFile / File parameter
+        for arg in node.args.args:
+            if arg.annotation:
+                if isinstance(arg.annotation, ast.Name) and arg.annotation.id in {"UploadFile", "File"}:
+                    has_file_upload = True
+                    break
+                elif isinstance(arg.annotation, ast.Attribute) and arg.annotation.attr in {"UploadFile", "File"}:
+                    has_file_upload = True
+                    break
+
+        # 2. Flask request.files access in function body
+        if not has_file_upload:
+            for subnode in ast.walk(node):
+                if (
+                    isinstance(subnode, ast.Attribute)
+                    and subnode.attr == "files"
+                    and isinstance(subnode.value, ast.Name)
+                    and subnode.value.id == "request"
+                ):
+                    has_file_upload = True
+                    break
+
+        if not has_file_upload:
+            return
+
+        # Check if size validation exists in the function
+        has_size_check = False
+        for subnode in ast.walk(node):
+            if isinstance(subnode, ast.Attribute) and subnode.attr in {
+                "size", "content_length", "MAX_CONTENT_LENGTH", "max_size", "file_size"
+            }:
+                has_size_check = True
+                break
+            if isinstance(subnode, ast.Name) and subnode.id in {
+                "MAX_FILE_SIZE", "MAX_UPLOAD_SIZE", "MAX_CONTENT_LENGTH", "MAX_SIZE", "max_bytes"
+            }:
+                has_size_check = True
+                break
+            # e.g. file.read(MAX_SIZE) with argument limit
+            if (
+                isinstance(subnode, ast.Call)
+                and isinstance(subnode.func, ast.Attribute)
+                and subnode.func.attr == "read"
+                and len(subnode.args) > 0
+            ):
+                has_size_check = True
+                break
+
+        if not has_size_check:
+            snippet = self._get_snippet(node)
+            self.findings.append(
+                Finding(
+                    rule_id="SAST-010",
+                    title="Missing File Upload Size Limit (DoS / Storage Exhaustion Risk)",
+                    description=(
+                        f"File upload handler '{node.name}' does not enforce a maximum file size limit. "
+                        "An attacker can upload arbitrarily large files to exhaust server memory, disk storage, or bandwidth."
+                    ),
+                    severity=Severity.HIGH,
+                    confidence=Confidence.HIGH,
+                    category=Category.SAST,
+                    location=Location(
+                        file_path=self.file_path_str,
+                        line_start=node.lineno,
+                        snippet=snippet,
+                    ),
+                    cwe="CWE-400",
+                    remediation=RemediationRecipe(
+                        recipe_id="RECIPE-UPLOAD-SIZE-LIMIT",
+                        title="Enforce maximum file upload size limit",
+                        description="Validate file size before processing or set MAX_CONTENT_LENGTH on web framework configuration.",
+                        target_line_start=node.lineno,
+                        can_auto_fix=False,
+                    ),
+                )
+            )
+
+    def _check_bola_idor(self, node: ast.FunctionDef | ast.AsyncFunctionDef) -> None:
+        """
+        SAST-011 (CWE-639): Broken Object Level Authorization (BOLA / IDOR).
+        Detects routes that take an object/user ID parameter and query databases without checking ownership against the session.
+        """
+        is_route = any(self._is_route_decorator(dec)[0] for dec in node.decorator_list)
+        if not is_route:
+            return
+
+        id_param_names = {
+            "id", "user_id", "account_id", "order_id", "doc_id", "profile_id",
+            "report_id", "file_id", "customer_id", "item_id", "record_id"
+        }
+        matched_id_params = [
+            arg.arg for arg in node.args.args if arg.arg.lower() in id_param_names
+        ]
+        if not matched_id_params:
+            return
+
+        performs_lookup = False
+        has_ownership_check = False
+
+        for subnode in ast.walk(node):
+            # Check user session / authentication context identifiers
+            if isinstance(subnode, ast.Name) and subnode.id in {
+                "current_user", "auth_user", "request_user", "session_user",
+                "token_user", "user_session", "authenticated_user"
+            }:
+                has_ownership_check = True
+            elif (
+                isinstance(subnode, ast.Attribute)
+                and isinstance(subnode.value, ast.Name)
+                and subnode.value.id in {"request", "g"}
+                and subnode.attr in {"user", "auth", "identity"}
+            ):
+                has_ownership_check = True
+            elif (
+                isinstance(subnode, ast.Subscript)
+                and isinstance(subnode.value, ast.Name)
+                and subnode.value.id == "session"
+            ):
+                has_ownership_check = True
+
+            # Check DB lookup invocation
+            if isinstance(subnode, ast.Call) and isinstance(subnode.func, ast.Attribute):
+                if subnode.func.attr in {"get", "filter", "filter_by", "find_one", "find", "first", "all", "execute"}:
+                    for arg in subnode.args:
+                        if isinstance(arg, ast.Name) and arg.id in matched_id_params:
+                            performs_lookup = True
+                        elif isinstance(arg, ast.Compare):
+                            for comp_node in ast.walk(arg):
+                                if isinstance(comp_node, ast.Name) and comp_node.id in matched_id_params:
+                                    performs_lookup = True
+                    for kw in subnode.keywords:
+                        if (
+                            (isinstance(kw.value, ast.Name) and kw.value.id in matched_id_params)
+                            or kw.arg in matched_id_params
+                        ):
+                            performs_lookup = True
+
+        if performs_lookup and not has_ownership_check:
+            snippet = self._get_snippet(node)
+            self.findings.append(
+                Finding(
+                    rule_id="SAST-011",
+                    title="Potential Broken Object Level Authorization (BOLA / IDOR)",
+                    description=(
+                        f"Route '{node.name}' fetches database records directly using '{', '.join(matched_id_params)}' "
+                        "without verifying ownership against the authenticated user session (IDOR vulnerability)."
+                    ),
+                    severity=Severity.HIGH,
+                    confidence=Confidence.HIGH,
+                    category=Category.SAST,
+                    location=Location(
+                        file_path=self.file_path_str,
+                        line_start=node.lineno,
+                        snippet=snippet,
+                    ),
+                    cwe="CWE-639",
+                    remediation=RemediationRecipe(
+                        recipe_id="RECIPE-BOLA-AUTH-CHECK",
+                        title="Verify resource ownership against current_user",
+                        description="Ensure queries filter by both resource ID and current authenticated user ID.",
+                        target_line_start=node.lineno,
+                        can_auto_fix=False,
+                    ),
+                )
+            )
+
+    def _check_verbose_error_leakage(self, node: ast.ExceptHandler) -> None:
+        """
+        SAST-012 (CWE-209): Verbose Error or Traceback Leakage in Response.
+        Detects exception handlers that leak raw exception strings or tracebacks in responses.
+        """
+        exc_var_name = node.name
+
+        for subnode in ast.walk(node):
+            # 1. Traceback format/print in exception handler
+            if isinstance(subnode, ast.Call) and isinstance(subnode.func, ast.Attribute):
+                if (
+                    isinstance(subnode.func.value, ast.Name)
+                    and subnode.func.value.id == "traceback"
+                    and subnode.func.attr in {"format_exc", "print_exc"}
+                ):
+                    snippet = self._get_snippet(node)
+                    self.findings.append(
+                        Finding(
+                            rule_id="SAST-012",
+                            title="Verbose Stack Trace Leakage in Exception Handler",
+                            description=(
+                                "Invocation of traceback.format_exc() or traceback.print_exc() in exception handler "
+                                "risks exposing internal execution traces, file paths, and system details."
+                            ),
+                            severity=Severity.MEDIUM,
+                            confidence=Confidence.HIGH,
+                            category=Category.SAST,
+                            location=Location(
+                                file_path=self.file_path_str,
+                                line_start=node.lineno,
+                                snippet=snippet,
+                            ),
+                            cwe="CWE-209",
+                            remediation=RemediationRecipe(
+                                recipe_id="RECIPE-LOG-GENERIC-ERROR",
+                                title="Use internal logger and return generic error message",
+                                description="Log traceback to private server logs and return generic sanitized message to callers.",
+                                target_line_start=node.lineno,
+                                can_auto_fix=False,
+                            ),
+                        )
+                    )
+                    return
+
+            # 2. Raw exception string str(e) returned in response
+            if exc_var_name and isinstance(subnode, ast.Return) and subnode.value:
+                for val_node in ast.walk(subnode.value):
+                    if (
+                        isinstance(val_node, ast.Call)
+                        and isinstance(val_node.func, ast.Name)
+                        and val_node.func.id in {"str", "repr"}
+                    ):
+                        if (
+                            val_node.args
+                            and isinstance(val_node.args[0], ast.Name)
+                            and val_node.args[0].id == exc_var_name
+                        ):
+                            snippet = self._get_snippet(node)
+                            self.findings.append(
+                                Finding(
+                                    rule_id="SAST-012",
+                                    title="Verbose Exception Leakage in Return Response",
+                                    description=(
+                                        f"Raw exception string str({exc_var_name}) returned directly in response. "
+                                        "Exposes internal database errors, schema details, or third-party API keys to users."
+                                    ),
+                                    severity=Severity.MEDIUM,
+                                    confidence=Confidence.HIGH,
+                                    category=Category.SAST,
+                                    location=Location(
+                                        file_path=self.file_path_str,
+                                        line_start=node.lineno,
+                                        snippet=snippet,
+                                    ),
+                                    cwe="CWE-209",
+                                    remediation=RemediationRecipe(
+                                        recipe_id="RECIPE-LOG-GENERIC-ERROR",
+                                        title="Return generic error message to client",
+                                        description="Catch exception, log details securely, and return a sanitized error message.",
+                                        target_line_start=node.lineno,
+                                        can_auto_fix=False,
+                                    ),
+                                )
+                            )
+                            return
+
+    def _check_minor_consent_in_model(self, node: ast.ClassDef) -> None:
+        """
+        MISC-004 (CWE-284): Missing Minor Age Verification Gate in Registration Model.
+        Detects user registration models collecting credentials without verifying age or parental consent (DPDP Act compliance).
+        """
+        class_name_lower = node.name.lower()
+        if any(kw in class_name_lower for kw in ["signup", "sign_up", "register", "registration", "createuser"]):
+            field_names = set()
+            for item in node.body:
+                if isinstance(item, ast.AnnAssign) and isinstance(item.target, ast.Name):
+                    field_names.add(item.target.id.lower())
+                elif isinstance(item, ast.Assign):
+                    for t in item.targets:
+                        if isinstance(t, ast.Name):
+                            field_names.add(t.id.lower())
+
+            has_auth_fields = (
+                ("password" in field_names or "pwd" in field_names)
+                and ("email" in field_names or "username" in field_names or "user" in field_names or "phone" in field_names)
+            )
+
+            if has_auth_fields:
+                age_fields = {
+                    "age", "dob", "date_of_birth", "birth_date", "parent_consent",
+                    "parental_consent", "guardian_consent", "is_minor", "is_18", "is_adult"
+                }
+                if not any(f in age_fields for f in field_names):
+                    snippet = self._get_snippet(node)
+                    self.findings.append(
+                        Finding(
+                            rule_id="MISC-004",
+                            title="Missing Minor Age Verification Gate in Registration Model",
+                            description=(
+                                f"User onboarding model '{node.name}' registers users without verifying age or "
+                                "obtaining verifiable parental consent for minors (DPDP Act 2023 Section 9 compliance risk)."
+                            ),
+                            severity=Severity.HIGH,
+                            confidence=Confidence.HIGH,
+                            category=Category.MISCONFIG,
+                            location=Location(
+                                file_path=self.file_path_str,
+                                line_start=node.lineno,
+                                snippet=snippet,
+                            ),
+                            cwe="CWE-284",
+                            remediation=RemediationRecipe(
+                                recipe_id="RECIPE-ADD-AGE-GATE",
+                                title="Add age verification and parental consent field",
+                                description="Incorporate age or parental consent checks to comply with child privacy laws.",
+                                target_line_start=node.lineno,
+                                can_auto_fix=False,
+                            ),
+                        )
+                    )
+
     def _check_subprocess_shell_true(self, node: ast.Call) -> None:
         func = node.func
         func_name = ""

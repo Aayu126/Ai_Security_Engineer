@@ -96,6 +96,38 @@ class SASTScanner(BaseScanner):
                 cwe="CWE-295",
             ),
             RuleDefinition(
+                rule_id="SAST-009",
+                category=Category.SAST,
+                severity=Severity.HIGH,
+                title="Missing API Rate Limiting on Sensitive Endpoint",
+                description="Route handles sensitive or state-mutating requests without rate limiting.",
+                cwe="CWE-770",
+            ),
+            RuleDefinition(
+                rule_id="SAST-010",
+                category=Category.SAST,
+                severity=Severity.HIGH,
+                title="Missing File Upload Size Limit",
+                description="File upload handler does not enforce maximum payload/file size check.",
+                cwe="CWE-400",
+            ),
+            RuleDefinition(
+                rule_id="SAST-011",
+                category=Category.SAST,
+                severity=Severity.HIGH,
+                title="Potential Broken Object Level Authorization (BOLA / IDOR)",
+                description="Database record fetched using object ID without verifying ownership against session.",
+                cwe="CWE-639",
+            ),
+            RuleDefinition(
+                rule_id="SAST-012",
+                category=Category.SAST,
+                severity=Severity.MEDIUM,
+                title="Verbose Error or Traceback Leakage in Response",
+                description="Raw exception strings or stack traces leaked to callers in responses.",
+                cwe="CWE-209",
+            ),
+            RuleDefinition(
                 rule_id="MISC-001",
                 category=Category.MISCONFIG,
                 severity=Severity.MEDIUM,
@@ -110,6 +142,22 @@ class SASTScanner(BaseScanner):
                 title="Cleartext HTTP URL in Configuration",
                 description="Unencrypted communication link.",
                 cwe="CWE-319",
+            ),
+            RuleDefinition(
+                rule_id="MISC-003",
+                category=Category.MISCONFIG,
+                severity=Severity.HIGH,
+                title="Session Replay Tool Recording Sensitive Inputs (PII Leakage Risk)",
+                description="Session replay scripts recorded without strict input/keystroke masking (DPDP risk).",
+                cwe="CWE-359",
+            ),
+            RuleDefinition(
+                rule_id="MISC-004",
+                category=Category.MISCONFIG,
+                severity=Severity.HIGH,
+                title="Missing Minor Age Verification Gate in Registration Model",
+                description="User registration model collects credentials without age or parental consent verification.",
+                cwe="CWE-284",
             ),
         ]
 
@@ -160,36 +208,39 @@ class SASTScanner(BaseScanner):
             except (OSError, PermissionError):
                 pass
 
-        # 3. KAV-SEC-07: Generic Cleartext HTTP Inspection (MISC-002)
-        # Scan code and configuration files, excluding package manager lockfiles
+        # 3. KAV-SEC-07: Generic Rules Inspection (MISC-002, MISC-003)
+        # Scan code, template, and configuration files, excluding package manager lockfiles
         if file_path.name not in {"package-lock.json", "poetry.lock", "Cargo.lock"}:
-            if file_path.suffix.lower() in {".py", ".env", ".yaml", ".yml", ".json", ".toml", ".ini", ".conf", ".cfg"}:
+            scannable_suffixes = {
+                ".py", ".env", ".yaml", ".yml", ".json", ".toml", ".ini", ".conf", ".cfg",
+                ".html", ".htm", ".js", ".jsx", ".ts", ".tsx",
+            }
+            if file_path.suffix.lower() in scannable_suffixes:
                 try:
-                    import re
-                    http_rule = next((r for r in GENERIC_RULES if r["rule_id"] == "MISC-002"), None)
-                    if http_rule:
-                        content = file_path.read_text(encoding="utf-8", errors="replace")
-                        for line_idx, line in enumerate(content.splitlines(), start=1):
-                            stripped = line.strip()
-                            if not stripped or stripped.startswith("#"):
-                                continue
-                            if http_rule["pattern"].search(line):
-                                findings.append(
-                                    Finding(
-                                        rule_id="MISC-002",
-                                        title=http_rule["title"],
-                                        description=http_rule["description"],
-                                        severity=http_rule["severity"],
-                                        confidence=http_rule["confidence"],
-                                        category=http_rule["category"],
-                                        location=Location(
-                                            file_path=rel_path_str,
-                                            line_start=line_idx,
-                                            snippet=stripped[:150],
-                                        ),
-                                        cwe=http_rule["cwe"],
+                    content = file_path.read_text(encoding="utf-8", errors="replace")
+                    for line_idx, line in enumerate(content.splitlines(), start=1):
+                        stripped = line.strip()
+                        if not stripped or stripped.startswith("#"):
+                            continue
+                        for rule in GENERIC_RULES:
+                            if rule["rule_id"] in {"MISC-002", "MISC-003"}:
+                                if rule["pattern"].search(line):
+                                    findings.append(
+                                        Finding(
+                                            rule_id=rule["rule_id"],
+                                            title=rule["title"],
+                                            description=rule["description"],
+                                            severity=rule["severity"],
+                                            confidence=rule["confidence"],
+                                            category=rule["category"],
+                                            location=Location(
+                                                file_path=rel_path_str,
+                                                line_start=line_idx,
+                                                snippet=stripped[:150],
+                                            ),
+                                            cwe=rule["cwe"],
+                                        )
                                     )
-                                )
                 except (OSError, PermissionError):
                     pass
 

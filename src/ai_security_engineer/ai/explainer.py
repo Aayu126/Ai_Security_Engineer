@@ -70,17 +70,61 @@ DETERMINISTIC_EXPLANATIONS = {
         "all HTTP requests and responses via Man-in-the-Middle (MitM) attacks. "
         "Fix: Remove 'verify=False' and ensure valid CA certificates are configured."
     ),
+    "SAST-009": (
+        "Missing API Rate Limiting (CWE-770): Sensitive routes handling authentication, payments, or state mutations "
+        "without rate limiting leave the application vulnerable to credential stuffing, automated bots, and Denial-of-Service. "
+        "Fix: Decorate sensitive endpoints with '@limiter.limit(\"5/minute\")' or configure API gateway rate limiting."
+    ),
+    "SAST-010": (
+        "Missing File Upload Size Limit (CWE-400): File upload endpoints that do not enforce a maximum payload limit "
+        "allow attackers to upload huge multi-gigabyte files, exhausting server memory, disk storage, and causing crashes. "
+        "Fix: Enforce strict file size checks before reading buffers or set 'MAX_CONTENT_LENGTH' in framework configuration."
+    ),
+    "SAST-011": (
+        "Broken Object Level Authorization / IDOR (CWE-639): Querying records by ID without checking whether the "
+        "authenticated user owns or is authorized to view that object allows attackers to manipulate IDs in URLs and "
+        "access other users' sensitive private data. "
+        "Fix: Validate that the requested resource belongs to 'current_user.id' or enforce strict ownership filters."
+    ),
+    "SAST-012": (
+        "Verbose Error or Traceback Leakage (CWE-209): Returning raw exception messages ('str(e)') or stack traces "
+        "to API clients exposes database schema details, file system paths, SQL queries, and internal architecture. "
+        "Fix: Log exceptions to internal private logging systems and return clean, generic sanitized error messages to users."
+    ),
     "SEC-001": (
         "Hardcoded AWS Access Key (CWE-798): Hardcoded credentials in source code can easily be committed to version control, "
         "leaked in logs, or inspected by unauthorized team members. Attackers scanning public repositories can steal "
         "the key within seconds. "
         "Fix: Store credentials in environment variables or use IAM Roles and AWS Secrets Manager."
     ),
+    "SEC-009": (
+        "Exposed Database URI or Supabase Service Role Key (CWE-798): Hardcoding database connection URIs or Supabase "
+        "'service_role' admin keys gives anyone with code access complete control to bypass Row Level Security and "
+        "read or delete all customer data, triggering catastrophic data breaches and heavy regulatory fines. "
+        "Fix: Store database credentials and service_role secrets in secure backend environment variables only."
+    ),
     "MISC-001": (
         "Container Running as Root (CWE-250): When a container runs without a 'USER' instruction, processes execute as "
         "root inside the container. If a container breakout vulnerability occurs, the attacker immediately gains root "
         "access to the host. "
         "Fix: Add 'USER appuser' with a non-privileged UID before the ENTRYPOINT/CMD instruction."
+    ),
+    "MISC-002": (
+        "Cleartext HTTP Transmission (CWE-319): Unencrypted HTTP links allow network adversaries to eavesdrop on "
+        "transmitted credentials, cookies, and data or inject malicious responses via MitM attacks. "
+        "Fix: Replace 'http://' with encrypted 'https://' URLs."
+    ),
+    "MISC-003": (
+        "Session Replay PII Recording Risk (CWE-359): Session replay tools (Hotjar, PostHog, Clarity) record user interactions. "
+        "Without strict input masking, passwords, OTPs, and sensitive personal data are transmitted to analytics servers, "
+        "violating privacy laws like the DPDP Act 2023 with severe financial penalties. "
+        "Fix: Configure 'maskAllInputs: true' or add privacy masking attributes to sensitive form inputs."
+    ),
+    "MISC-004": (
+        "Missing Minor Age Verification Gate (CWE-284): Under the Digital Personal Data Protection (DPDP) Act 2023 "
+        "Section 9, platforms onboarding users under 18 must verify age and obtain verifiable parental consent. "
+        "Registering users without an age gate exposes startups to regulatory fines up to ₹200 Crores. "
+        "Fix: Add age verification and parental consent gates to user registration flows."
     ),
 }
 

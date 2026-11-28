@@ -22,7 +22,7 @@ AI Security Engineer adheres to strict truth-in-advertising: **we do not claim f
 
 | # | Vulnerability Category | Status in v0.1.0 | Rule IDs / Heuristics | Real-World Limitations |
 | :- | :--- | :--- | :--- | :--- |
-| 1 | **Hardcoded Secrets & API Keys** | **Implemented** | `SEC-001` to `SEC-008` | Curated for high-impact providers (AWS, GitHub, Slack, OpenAI, PEM keys, JWTs). Low-entropy custom secrets may not be caught. |
+| 1 | **Hardcoded Secrets & API Keys** | **Implemented** | `SEC-001` to `SEC-009` | Curated for high-impact providers (AWS, GitHub, Slack, OpenAI, PEM keys, JWTs, PostgreSQL/MongoDB URIs, Supabase service_role keys). Low-entropy custom secrets may not be caught. |
 | 2 | **Command Injection** | **Implemented** | `SAST-001`, `SAST-002` | Catches Python `subprocess(shell=True)`, `os.system()`, `os.popen()`. Other languages (Go/Rust/Node) planned for v0.2. |
 | 3 | **Insecure Deserialization** | **Implemented** | `SAST-003`, `SAST-004` | Covers Python `pickle.loads()` and PyYAML unsafe `yaml.load()`. |
 | 4 | **Dangerous Code Execution** | **Implemented** | `SAST-005` | Catches dynamic `eval()` and `exec()` in Python AST. |
@@ -41,8 +41,8 @@ AI Security Engineer adheres to strict truth-in-advertising: **we do not claim f
 | 17 | **Insecure CORS Configuration** | **Planned** | Planned for v0.2 | Static detection of `Access-Control-Allow-Origin: *` in framework middlewares. |
 | 18 | **Missing Security Headers** | **Planned** | Planned for v0.2 | Detection of missing CSP, HSTS, X-Frame-Options in web configurations. |
 | 19 | **Broken Authentication** | **Manual Review Required** | Heuristic hints | Weak password hashing (`hashlib.md5`) is flagged, but authentication flows require human review. |
-| 20 | **Insecure Direct Object References** | **Manual Review Required** | N/A | IDOR vulnerabilities depend on business authorization models that cannot be inferred statically. |
-| 21 | **Security Misconfiguration** | **Partially Implemented** | `MISC-001`, `MISC-002` | Container root execution and plain HTTP URLs. Cloud infrastructure misconfigurations (Terraform/K8s) planned. |
+| 20 | **Insecure Direct Object References (BOLA/IDOR)** | **Partially Implemented** | `SAST-011` | Flags endpoints fetching database records by ID parameter without ownership verification against authenticated user session. Complex multi-tenant business logic requires manual review. |
+| 21 | **Security Misconfiguration** | **Partially Implemented** | `MISC-001`–`MISC-004` | Container root execution, cleartext HTTP, unmasked session replay PII tracking (DPDP), and missing minor age consent gates. |
 | 22 | **Cross-Site Request Forgery (CSRF)** | **Planned** | Planned for v0.2 | Detection of `@csrf_exempt` decorators in Django or disabled CSRF tokens in Express. |
 | 23 | **XML External Entity (XXE)** | **Planned** | Planned for v0.2 | Detection of insecure XML parsers (`lxml`, `xml.etree` with external entity resolution enabled). |
 | 24 | **Broken Access Control** | **Manual Review Required** | N/A | Static tools cannot determine whether a user role should have access to an administrative endpoint. |
