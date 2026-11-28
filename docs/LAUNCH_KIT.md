@@ -20,11 +20,12 @@ I built AI Security Engineer because I was frustrated with modern application se
 
 AI Security Engineer is an open-source, local-first AppSec CLI and Agent Skill. It runs 100% offline with zero telemetry on your workstation or in CI/CD.
 
-Key capabilities:
-- Python SAST: Pure Abstract Syntax Tree (AST) scanning without executing untrusted code. Catches command injection (`subprocess shell=True`, `os.system`), insecure deserialization (`pickle`, unsafe `yaml.load`), dynamic evaluation (`eval`), weak hashes (`md5`), and disabled TLS verification (`verify=False`).
-- Secret Detection: High-entropy string checks (Shannon entropy >4.2) and regex patterns for AWS keys, Slack webhooks, OpenAI tokens, and PEM private keys. All detected secrets are redacted immediately.
+Key capabilities (44 built-in rules across 5 specialized engines):
+- Python SAST & Semantic Analysis: Pure Abstract Syntax Tree (AST) scanning without executing untrusted code. Catches command injection (`subprocess shell=True`), insecure deserialization (`pickle`, unsafe `yaml.load`), dynamic evaluation (`eval`), weak hashes (`md5`), disabled TLS verification (`verify=False`), SafeLine-inspired SQL injection (`cursor.execute(f"...")`), path traversal (`os.path.join`), reflected XSS, BOLA/IDOR, verbose traceback leaks, and OWASP ZAP-inspired insecure cookie flags (`httponly`, `secure`, `samesite`).
+- Secret Detection: High-entropy string checks (Shannon entropy >4.2) and regex patterns for AWS keys, Slack webhooks, OpenAI tokens, multiline PEM private keys, database URIs (PostgreSQL/MongoDB/MySQL/Redis), and Supabase `service_role` keys. All detected secrets are redacted immediately.
+- Mobile AppSec (Android & iOS): Inspired by MobSF, statically audits `AndroidManifest.xml` (debuggable builds, exported activities lacking permissions), iOS `Info.plist` (ATS HTTP bypasses), and insecure mobile WebView file access.
 - SCA Dependency Audits: Static manifest parsing for requirements.txt and package-lock.json against curated CVE records.
-- Misconfigurations: Flags root Dockerfiles (missing USER) and cleartext HTTP endpoints.
+- Misconfigurations & Privacy Compliance: Flags root Dockerfiles, cleartext HTTP endpoints, unmasked session replay analytics (Hotjar/Clarity) risking DPDP Act keystroke leaks, missing minor age verification gates (DPDP Act §9), and wildcard CORS with credentials.
 - Approval-Based Remediation: Generates unified diffs and previews fixes (`ai-security-engineer fix`), verifies syntax via AST, makes safety backups (.bak), and restores POSIX permissions.
 - AI Agent Skill: Standardized with SKILL.md so you can drop it directly into Claude Code, Antigravity, or Cursor to let autonomous agents audit their own code.
 

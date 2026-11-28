@@ -132,14 +132,10 @@ def test_supported_checks_matrix_accurately_reflects_capabilities():
     assert doc_path.is_file()
     text = doc_path.read_text(encoding="utf-8")
 
-    # SQL Injection must be Planned for v0.2.0 (no false claim of AST check)
-    assert "| 10 | **SQL Injection** | **Planned** | Planned for v0.2.0 |" in text
-
-    # XSS must be Planned for v0.2.0
-    assert "| 11 | **Cross-Site Scripting (XSS)** | **Planned** | Planned for v0.2.0 |" in text
-
-    # Path Traversal in App Code must be Planned for v0.2.0
-    assert "| 12 | **Path Traversal in App Code** | **Planned** | Planned for v0.2.0 |" in text
+    # SQL Injection, XSS, and Path Traversal are Implemented via SafeLine-inspired SAST rules
+    assert "| 10 | **SQL Injection** | **Implemented** | `SAST-014` |" in text
+    assert "| 11 | **Cross-Site Scripting (XSS)** | **Implemented** | `SAST-016` |" in text
+    assert "| 12 | **Path Traversal in App Code** | **Implemented** | `SAST-015` |" in text
 
     # Software & Data Integrity must be Planned for v0.2.0
     assert "| 27 | **Software & Data Integrity** | **Planned** | Planned for v0.2.0 |" in text

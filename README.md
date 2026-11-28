@@ -167,7 +167,7 @@ Target Directory or File
 
 1. **Hardened Walker:** Safely collects files in the target directory while ignoring `.git`, `node_modules`, and `.venv`. Files larger than 5 MB, binary files, and symlinks pointing outside the repository root are safely skipped.
 2. **Safe Configuration Loader:** Checks for configuration. Untrusted `.ai_security_engineer.yaml` files inside the scanned repository are ignored by default so malicious projects cannot suppress rules or redirect endpoints.
-3. **Audit Engine:** Runs the Secret, SAST, SCA, and Misconfiguration scanners against the collected files.
+3. **Audit Engine:** Runs the Secret, SAST, Mobile, SCA, and Misconfiguration scanners against the collected files.
 4. **Normalizer & Reporter:** Deduplicates findings, masks sensitive tokens, and outputs results in your chosen format.
 5. **Remediation Engine:** When requested, presents unified diffs for auto-fixable issues, asks for approval, creates backups, pre-validates syntax, and atomically applies verified fixes.
 
@@ -363,7 +363,7 @@ ai-security-engineer detect path/to/project
 
 ### 3. `ai-security-engineer rules`
 
-Lists all 27 registered security rules, their categories, default severities, titles, and CWE classifications:
+Lists all 44 registered security rules, their categories, default severities, titles, and CWE classifications:
 
 ```bash
 ai-security-engineer rules
@@ -425,7 +425,7 @@ Below is an example of the terminal output generated when auditing a vulnerable 
 
 ```text
 Scan Target: /workspace/sample-app
-Duration: 0.117s | Files Scanned: 4
+Duration: 0.124s | Files Scanned: 6
 
 ┌─ 🔴  CRITICAL  Arbitrary Code Execution via Insecure Deserialization (pickle) ─┐
 │ 📍 Location:   vulnerable_repo/app.py:20                                    │
@@ -437,12 +437,24 @@ Duration: 0.117s | Files Scanned: 4
 │ 🏷️ Details:    Rule: SAST-003 • Category: SAST • Confidence: HIGH • CWE:    │
 │                CWE-502                                                      │
 └─────────────────────────────────────────────────────────────────────────────┘
-┌────────────────── 🔴  CRITICAL  AWS Access Key ID Exposed ──────────────────┐
-│ 📍 Location:   vulnerable_repo/secrets.env:2                                │
-│ ⚠️ Issue:      Identified hardcoded AWS Access Key ID (AKIA format).        │
-│                (Masked: AKIA************MPLE)                               │
-│ 🔍 Code:       AWS_KEY=AKIA************MPLE                                 │
-│ 🏷️ Details:    Rule: SEC-001 • Category: SECRETS • Confidence: HIGH • CWE:  │
+┌── 🔴  CRITICAL  SQL Injection via Unparameterized Query Execution (SafeLine) ─┐
+│ 📍 Location:   vulnerable_repo/db.py:34                                     │
+│ ⚠️ Issue:      Dynamic string formatting in SQL query execution enables     │
+│                arbitrary SQL injection and database takeover.               │
+│ 🔍 Code:       cursor.execute(f"SELECT * FROM users WHERE id = '{uid}'")    │
+│ 💡 How to Fix: Use parameterized queries: cursor.execute("... id = %s",     │
+│                (uid,))                                                      │
+│ 🏷️ Details:    Rule: SAST-014 • Category: SAST • Confidence: HIGH • CWE:    │
+│                CWE-89                                                       │
+└─────────────────────────────────────────────────────────────────────────────┘
+┌──────── 🔴  CRITICAL  Database URI or Supabase Service Role Key Exposed ────┐
+│ 📍 Location:   vulnerable_repo/.env:3                                       │
+│ ⚠️ Issue:      Identified hardcoded database URI or admin bypass service    │
+│                role key. (Masked: sbp_********************990a)             │
+│ 🔍 Code:       SUPABASE_SERVICE_ROLE_KEY=sbp_********************990a       │
+│ 💡 How to Fix: Revoke key immediately and load secrets from environment     │
+│                variables.                                                   │
+│ 🏷️ Details:    Rule: SEC-009 • Category: SECRETS • Confidence: HIGH • CWE:  │
 │                CWE-798                                                      │
 └─────────────────────────────────────────────────────────────────────────────┘
 ┌─────────── 🟠  HIGH  Command Injection via subprocess shell=True ───────────┐
@@ -455,12 +467,39 @@ Duration: 0.117s | Files Scanned: 4
 │ 🏷️ Details:    Rule: SAST-001 • Category: SAST • Confidence: HIGH • CWE:    │
 │                CWE-78                                                       │
 └─────────────────────────────────────────────────────────────────────────────┘
+┌── 🟠  HIGH  Exported Android Component Lacking Permissions (MobSF-inspired) ──┐
+│ 📍 Location:   android/app/src/main/AndroidManifest.xml:18                  │
+│ ⚠️ Issue:      Exported Android component has android:exported="true"       │
+│                without declaring an enforcing android:permission guard.     │
+│ 🔍 Code:       <activity android:name=".SecretActivity" android:exported="true">│
+│ 💡 How to Fix: Set android:exported="false" or add an enforcing permission. │
+│ 🏷️ Details:    Rule: MOB-002 • Category: MISCONFIG • Confidence: HIGH •     │
+│                CWE: CWE-926                                                 │
+└─────────────────────────────────────────────────────────────────────────────┘
+┌─ 🟠  HIGH  Session Replay Tracking Sensitive Inputs (DPDP PII Leak Risk) ───┐
+│ 📍 Location:   vulnerable_repo/static/tracker.js:8                          │
+│ ⚠️ Issue:      Session replay analytics (Hotjar/FullStory/Clarity) tracking │
+│                unmasked input fields, risking keystroke/PII leakage.        │
+│ 🔍 Code:       clarity("set", "user_input", form_value);                    │
+│ 💡 How to Fix: Apply data-recording-mask attributes to all sensitive inputs.│
+│ 🏷️ Details:    Rule: MISC-003 • Category: MISCONFIG • Confidence: HIGH •    │
+│                CWE: CWE-359                                                 │
+└─────────────────────────────────────────────────────────────────────────────┘
 ┌─ 🟠  HIGH  Vulnerable Dependency: requests (2.28.1) - CVE-2023-32681 (SCA) ─┐
 │ 📍 Location:   vulnerable_repo/requirements.txt:1                           │
 │ ⚠️ Issue:      Sensitive Header Leak in Requests via HTTP Redirect          │
 │ 🔍 Code:       requests 2.28.1                                              │
 │ 💡 How to Fix: Upgrade package 'requests' to safe version '2.31.0' or newer. │
 │ 🏷️ Details:    Rule: SCA-CVE-2023-32681 • Category: SCA • Confidence: HIGH  │
+└─────────────────────────────────────────────────────────────────────────────┘
+┌─ 🟡  MEDIUM  Insecure Session Cookie Flags Missing HttpOnly/Secure (OWASP) ─┐
+│ 📍 Location:   vulnerable_repo/auth.py:42                                   │
+│ ⚠️ Issue:      set_cookie() called without httponly=True, secure=True, or   │
+│                SameSite attribute, allowing XSS session hijacking.          │
+│ 🔍 Code:       response.set_cookie("session_id", session_token)             │
+│ 💡 How to Fix: Add httponly=True, secure=True, and samesite="Lax".          │
+│ 🏷️ Details:    Rule: SAST-013 • Category: SAST • Confidence: HIGH • CWE:    │
+│                CWE-1004                                                     │
 └─────────────────────────────────────────────────────────────────────────────┘
 ┌───────────── 🟡  MEDIUM  Dockerfile Running Container as Root ──────────────┐
 │ 📍 Location:   vulnerable_repo/Dockerfile:1                                 │
@@ -474,10 +513,10 @@ Duration: 0.117s | Files Scanned: 4
 ┌────────────────┬──────────┐
 │ Severity Level │ Findings │
 ├────────────────┼──────────┤
-│ 🔴  CRITICAL   │        2 │
-│ 🟠  HIGH       │        6 │
+│ 🔴  CRITICAL   │        3 │
+│ 🟠  HIGH       │        4 │
 │ 🟡  MEDIUM     │        2 │
-│ Total Findings │       10 │
+│ Total Findings │        9 │
 └────────────────┴──────────┘
 
 ┌──────────────────────────────── Action Plan ────────────────────────────────┐
@@ -493,7 +532,7 @@ Duration: 0.117s | Files Scanned: 4
 ┌────────────────────────────── Deployment Gate ──────────────────────────────┐
 │ ❌ Security Quality Gate Failed                                             │
 │                                                                             │
-│ Found 8 finding(s) with severity at or above HIGH.                          │
+│ Found 7 finding(s) with severity at or above HIGH.                          │
 │ Please resolve these security issues before deploying your application to   │
 │ production.                                                                 │
 └─────────────────────────────────────────────────────────────────────────────┘
