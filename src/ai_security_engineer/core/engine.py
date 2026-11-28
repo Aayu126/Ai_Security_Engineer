@@ -54,6 +54,12 @@ class AuditEngine:
         except ImportError:
             pass
 
+        try:
+            from ai_security_engineer.scanners.mobile.scanner import MobileScanner
+            self.scanners.append(MobileScanner(config=self.config))
+        except ImportError:
+            pass
+
     def get_all_rules(self) -> List[RuleDefinition]:
         """Aggregate all rule definitions across registered scanners."""
         all_rules: List[RuleDefinition] = []

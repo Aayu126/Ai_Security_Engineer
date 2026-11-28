@@ -7,6 +7,7 @@ from __future__ import annotations
 import ast
 from dataclasses import dataclass
 from pathlib import Path
+import re
 from typing import List, Optional
 
 from ai_security_engineer.core.models import (
@@ -59,6 +60,18 @@ class PythonASTSecurityVisitor(ast.NodeVisitor):
 
         # 8. SAST-008: Disabled SSL verification (CWE-295)
         self._check_verify_false(node)
+
+        # 9. SAST-013: Insecure Cookie Flags (CWE-1004)
+        self._check_insecure_cookie(node)
+
+        # 10. SAST-014: SQL Injection via unparameterized query execution (CWE-89)
+        self._check_sql_injection(node)
+
+        # 11. SAST-015: Path Traversal in File Operations (CWE-22)
+        self._check_path_traversal(node)
+
+        # 12. SAST-016: Cross-Site Scripting (XSS) via Unsafe HTML / Template (CWE-79)
+        self._check_xss_template_injection(node)
 
         self.generic_visit(node)
 
@@ -808,3 +821,277 @@ class PythonASTSecurityVisitor(ast.NodeVisitor):
                 ),
             )
         )
+
+    def _check_insecure_cookie(self, node: ast.Call) -> None:
+        """
+        SAST-013 (CWE-1004, CWE-614): Insecure Cookie Configuration.
+        Detects set_cookie() calls missing httponly=True, secure=True, or samesite.
+        """
+        func = node.func
+        is_set_cookie = False
+        if isinstance(func, ast.Attribute) and func.attr == "set_cookie":
+            is_set_cookie = True
+        elif isinstance(func, ast.Name) and func.id == "set_cookie":
+            is_set_cookie = True
+
+        if not is_set_cookie:
+            return
+
+        httponly_ok = False
+        secure_ok = False
+        samesite_ok = False
+
+        for kw in node.keywords:
+            if kw.arg == "httponly":
+                if isinstance(kw.value, ast.Constant) and kw.value.value is True:
+                    httponly_ok = True
+            elif kw.arg == "secure":
+                if isinstance(kw.value, ast.Constant) and kw.value.value is True:
+                    secure_ok = True
+            elif kw.arg == "samesite":
+                if isinstance(kw.value, ast.Constant) and kw.value.value is not None and str(kw.value.value).lower() in {"lax", "strict"}:
+                    samesite_ok = True
+
+        missing_flags = []
+        if not httponly_ok:
+            missing_flags.append("httponly=True (XSS cookie theft risk)")
+        if not secure_ok:
+            missing_flags.append("secure=True (cleartext transmission risk)")
+        if not samesite_ok:
+            missing_flags.append("samesite='Lax'|'Strict' (CSRF risk)")
+
+        if missing_flags:
+            snippet = self._get_snippet(node)
+            self.findings.append(
+                Finding(
+                    rule_id="SAST-013",
+                    title=f"Insecure Session Cookie Flags ({', '.join(missing_flags[:2])})",
+                    description=f"Call to set_cookie() is missing security attributes: {'; '.join(missing_flags)}.",
+                    severity=Severity.MEDIUM,
+                    confidence=Confidence.HIGH,
+                    category=Category.SAST,
+                    location=Location(
+                        file_path=self.file_path_str,
+                        line_start=node.lineno,
+                        snippet=snippet,
+                    ),
+                    cwe="CWE-1004",
+                    remediation=RemediationRecipe(
+                        recipe_id="RECIPE-SECURE-COOKIE",
+                        title="Add httponly=True, secure=True, and samesite='Lax'",
+                        description="Set httponly=True to protect against XSS token theft, secure=True for HTTPS only, and samesite='Lax' to defend against CSRF.",
+                        target_line_start=node.lineno,
+                        can_auto_fix=True,
+                    ),
+                )
+            )
+
+    def _check_sql_injection(self, node: ast.Call) -> None:
+        """
+        SAST-014 (CWE-89): SQL Injection via Unparameterized Query Execution.
+        Detects dynamic query formatting (f-strings, % formatting, concatenation) in database execute() methods.
+        """
+        func = node.func
+        is_db_exec = False
+        if isinstance(func, ast.Attribute) and func.attr in {"execute", "executemany", "raw"}:
+            is_db_exec = True
+        elif isinstance(func, ast.Name) and func.id in {"execute", "raw"}:
+            is_db_exec = True
+
+        if not is_db_exec or not node.args:
+            return
+
+        first_arg = node.args[0]
+        is_dynamic_query = False
+        sql_keywords = {"select", "insert", "update", "delete", "drop", "alter", "create", "from", "where", "union"}
+
+        # 1. f-string: ast.JoinedStr
+        if isinstance(first_arg, ast.JoinedStr):
+            for part in first_arg.values:
+                if isinstance(part, ast.Constant) and isinstance(part.value, str):
+                    words = set(re.findall(r"\w+", part.value.lower()))
+                    if words & sql_keywords:
+                        is_dynamic_query = True
+                        break
+
+        # 2. String formatting %: ast.BinOp (Mod) or + (Add)
+        elif isinstance(first_arg, ast.BinOp):
+            def _get_literals(b_node: ast.AST) -> list[str]:
+                lits = []
+                if isinstance(b_node, ast.Constant) and isinstance(b_node.value, str):
+                    lits.append(b_node.value)
+                elif isinstance(b_node, ast.BinOp):
+                    lits.extend(_get_literals(b_node.left))
+                    lits.extend(_get_literals(b_node.right))
+                return lits
+
+            literals = _get_literals(first_arg)
+            combined_text = " ".join(literals).lower()
+            words = set(re.findall(r"\w+", combined_text))
+            if words & sql_keywords:
+                is_dynamic_query = True
+
+        # 3. String .format(...) call
+        elif isinstance(first_arg, ast.Call) and isinstance(first_arg.func, ast.Attribute):
+            if first_arg.func.attr == "format":
+                if isinstance(first_arg.func.value, ast.Constant) and isinstance(first_arg.func.value.value, str):
+                    words = set(re.findall(r"\w+", first_arg.func.value.value.lower()))
+                    if words & sql_keywords:
+                        is_dynamic_query = True
+
+        if is_dynamic_query:
+            snippet = self._get_snippet(node)
+            self.findings.append(
+                Finding(
+                    rule_id="SAST-014",
+                    title="SQL Injection via Unparameterized Query Execution",
+                    description=(
+                        "SQL query is constructed using dynamic string formatting or interpolation in execute(). "
+                        "Untrusted input can alter query logic, leading to data exfiltration or unauthorized database modification."
+                    ),
+                    severity=Severity.CRITICAL,
+                    confidence=Confidence.HIGH,
+                    category=Category.SAST,
+                    location=Location(
+                        file_path=self.file_path_str,
+                        line_start=node.lineno,
+                        snippet=snippet,
+                    ),
+                    cwe="CWE-89",
+                    remediation=RemediationRecipe(
+                        recipe_id="RECIPE-PARAMETRIZED-SQL",
+                        title="Use parameterized SQL queries",
+                        description="Replace string formatting with parameterized placeholders ('%s' or '?') and pass query variables as parameters.",
+                        target_line_start=node.lineno,
+                        can_auto_fix=False,
+                    ),
+                )
+            )
+
+    def _check_path_traversal(self, node: ast.Call) -> None:
+        """
+        SAST-015 (CWE-22): Path Traversal in File Operations.
+        Detects user-controlled or dynamically concatenated paths passed into open(), os.remove(), or send_file() without path boundary validation.
+        """
+        func = node.func
+        is_file_op = False
+        if isinstance(func, ast.Name) and func.id in {"open", "send_file"}:
+            is_file_op = True
+        elif isinstance(func, ast.Attribute):
+            if isinstance(func.value, ast.Name) and func.value.id in {"os", "shutil"} and func.attr in {"remove", "unlink", "rmdir", "rmtree", "listdir", "scandir"}:
+                is_file_op = True
+            elif func.attr in {"send_file", "FileResponse", "read_text"}:
+                is_file_op = True
+
+        if not is_file_op or not node.args:
+            return
+
+        first_arg = node.args[0]
+        is_dynamic_path = False
+        if isinstance(first_arg, ast.JoinedStr):
+            is_dynamic_path = True
+        elif isinstance(first_arg, ast.BinOp) and isinstance(first_arg.op, ast.Add):
+            is_dynamic_path = True
+        elif isinstance(first_arg, ast.Name) and first_arg.id not in {"self", "cls"}:
+            if any(kw in first_arg.id.lower() for kw in ["file", "path", "name", "target", "doc", "upload", "user", "image"]):
+                is_dynamic_path = True
+
+        if not is_dynamic_path:
+            return
+
+        line_idx = getattr(node, "lineno", 1) - 1
+        start_window = max(0, line_idx - 15)
+        surrounding_text = "\n".join(self.source_lines[start_window : line_idx + 1])
+        has_containment = any(kw in surrounding_text for kw in ["abspath", "resolve", "secure_filename", "safe_join", "commonpath", "commonprefix", "is_relative_to", "basename", "startswith"])
+
+        if not has_containment:
+            snippet = self._get_snippet(node)
+            self.findings.append(
+                Finding(
+                    rule_id="SAST-015",
+                    title="Path Traversal Risk in File Operation (Unsanitized User Path)",
+                    description=(
+                        "Filesystem operation receives dynamic path without canonical containment validation (e.g. resolve() or abspath). "
+                        "An attacker using '../' dot-dot sequences can read or delete arbitrary host files."
+                    ),
+                    severity=Severity.HIGH,
+                    confidence=Confidence.MEDIUM,
+                    category=Category.SAST,
+                    location=Location(
+                        file_path=self.file_path_str,
+                        line_start=node.lineno,
+                        snippet=snippet,
+                    ),
+                    cwe="CWE-22",
+                    remediation=RemediationRecipe(
+                        recipe_id="RECIPE-SECURE-PATH",
+                        title="Enforce canonical path boundary containment",
+                        description="Validate that Path(target).resolve() is within the allowed base directory before accessing the filesystem.",
+                        target_line_start=node.lineno,
+                        can_auto_fix=False,
+                    ),
+                )
+            )
+
+    def _check_xss_template_injection(self, node: ast.Call) -> None:
+        """
+        SAST-016 (CWE-79): Cross-Site Scripting (XSS) via Unsafe HTML / Template Rendering.
+        Detects dynamic strings or unescaped variables passed to render_template_string, Markup, or HTMLResponse.
+        """
+        func = node.func
+        is_xss_sink = False
+        sink_name = ""
+
+        if isinstance(func, ast.Name):
+            if func.id in {"render_template_string", "Markup", "HTMLResponse", "raw_html"}:
+                is_xss_sink = True
+                sink_name = func.id
+        elif isinstance(func, ast.Attribute):
+            if func.attr in {"render_template_string", "Markup", "HTMLResponse", "raw_html"}:
+                is_xss_sink = True
+                sink_name = func.attr
+
+        if not is_xss_sink or not node.args:
+            return
+
+        first_arg = node.args[0]
+        is_dynamic = False
+        if isinstance(first_arg, (ast.JoinedStr, ast.BinOp)):
+            is_dynamic = True
+        elif isinstance(first_arg, ast.Name) and first_arg.id not in {"self", "cls", "TEMPLATE"}:
+            is_dynamic = True
+        elif isinstance(first_arg, ast.Call) and isinstance(first_arg.func, ast.Attribute):
+            if first_arg.func.attr == "format":
+                is_dynamic = True
+
+        if is_dynamic:
+            snippet = self._get_snippet(node)
+            if "escape" in snippet:
+                return
+
+            self.findings.append(
+                Finding(
+                    rule_id="SAST-016",
+                    title=f"Cross-Site Scripting (XSS) via Unsafe HTML / Template Rendering ({sink_name})",
+                    description=(
+                        f"Direct rendering of dynamic string into {sink_name} without HTML escaping "
+                        "allows attackers to inject malicious script tags and steal session cookies or credentials."
+                    ),
+                    severity=Severity.HIGH,
+                    confidence=Confidence.HIGH,
+                    category=Category.SAST,
+                    location=Location(
+                        file_path=self.file_path_str,
+                        line_start=node.lineno,
+                        snippet=snippet,
+                    ),
+                    cwe="CWE-79",
+                    remediation=RemediationRecipe(
+                        recipe_id="RECIPE-ESCAPE-HTML",
+                        title="Sanitize with html.escape() or use static templates",
+                        description="Escape user variables with html.escape() or load static template files with Jinja2 auto-escaping enabled.",
+                        target_line_start=node.lineno,
+                        can_auto_fix=False,
+                    ),
+                )
+            )

@@ -128,6 +128,38 @@ class SASTScanner(BaseScanner):
                 cwe="CWE-209",
             ),
             RuleDefinition(
+                rule_id="SAST-013",
+                category=Category.SAST,
+                severity=Severity.MEDIUM,
+                title="Insecure Session Cookie Flags",
+                description="Cookies set without HttpOnly, Secure, or SameSite attributes.",
+                cwe="CWE-1004",
+            ),
+            RuleDefinition(
+                rule_id="SAST-014",
+                category=Category.SAST,
+                severity=Severity.CRITICAL,
+                title="SQL Injection via Unparameterized Query Execution",
+                description="Dynamic string formatting or interpolation in database execute() methods.",
+                cwe="CWE-89",
+            ),
+            RuleDefinition(
+                rule_id="SAST-015",
+                category=Category.SAST,
+                severity=Severity.HIGH,
+                title="Path Traversal Risk in File Operation (Unsanitized User Path)",
+                description="Filesystem operation with unvalidated dynamic path without canonical boundary containment.",
+                cwe="CWE-22",
+            ),
+            RuleDefinition(
+                rule_id="SAST-016",
+                category=Category.SAST,
+                severity=Severity.HIGH,
+                title="Cross-Site Scripting (XSS) via Unsafe HTML / Template Rendering",
+                description="Dynamic or unescaped HTML template rendering risking script execution.",
+                cwe="CWE-79",
+            ),
+            RuleDefinition(
                 rule_id="MISC-001",
                 category=Category.MISCONFIG,
                 severity=Severity.MEDIUM,
@@ -158,6 +190,22 @@ class SASTScanner(BaseScanner):
                 title="Missing Minor Age Verification Gate in Registration Model",
                 description="User registration model collects credentials without age or parental consent verification.",
                 cwe="CWE-284",
+            ),
+            RuleDefinition(
+                rule_id="MISC-005",
+                category=Category.MISCONFIG,
+                severity=Severity.HIGH,
+                title="Insecure Wildcard CORS Configuration with Credentials Allowed",
+                description="CORS allows wildcard origin alongside credentials.",
+                cwe="CWE-942",
+            ),
+            RuleDefinition(
+                rule_id="MISC-006",
+                category=Category.MISCONFIG,
+                severity=Severity.MEDIUM,
+                title="Disabled or Missing Baseline Web Security Headers",
+                description="Web framework configuration explicitly disables HSTS, nosniff, or anti-clickjacking protection.",
+                cwe="CWE-693",
             ),
         ]
 
@@ -208,7 +256,7 @@ class SASTScanner(BaseScanner):
             except (OSError, PermissionError):
                 pass
 
-        # 3. KAV-SEC-07: Generic Rules Inspection (MISC-002, MISC-003)
+        # 3. KAV-SEC-07: Generic Rules Inspection (MISC-002, MISC-003, MISC-005, MISC-006)
         # Scan code, template, and configuration files, excluding package manager lockfiles
         if file_path.name not in {"package-lock.json", "poetry.lock", "Cargo.lock"}:
             scannable_suffixes = {
@@ -218,12 +266,15 @@ class SASTScanner(BaseScanner):
             if file_path.suffix.lower() in scannable_suffixes:
                 try:
                     content = file_path.read_text(encoding="utf-8", errors="replace")
-                    for line_idx, line in enumerate(content.splitlines(), start=1):
+                    lines = content.splitlines()
+
+                    # Line-by-line inspection
+                    for line_idx, line in enumerate(lines, start=1):
                         stripped = line.strip()
                         if not stripped or stripped.startswith("#"):
                             continue
                         for rule in GENERIC_RULES:
-                            if rule["rule_id"] in {"MISC-002", "MISC-003"}:
+                            if rule["rule_id"] in {"MISC-002", "MISC-003", "MISC-005", "MISC-006"}:
                                 if rule["pattern"].search(line):
                                     findings.append(
                                         Finding(
@@ -241,6 +292,27 @@ class SASTScanner(BaseScanner):
                                             cwe=rule["cwe"],
                                         )
                                     )
+
+                    # Multi-line check for CORS wildcard with credentials (MISC-005)
+                    if not any(f.rule_id == "MISC-005" for f in findings):
+                        cors_rule = next((r for r in GENERIC_RULES if r["rule_id"] == "MISC-005"), None)
+                        if cors_rule and cors_rule["pattern"].search(content):
+                            findings.append(
+                                Finding(
+                                    rule_id="MISC-005",
+                                    title=cors_rule["title"],
+                                    description=cors_rule["description"],
+                                    severity=cors_rule["severity"],
+                                    confidence=cors_rule["confidence"],
+                                    category=cors_rule["category"],
+                                    location=Location(
+                                        file_path=rel_path_str,
+                                        line_start=1,
+                                        snippet="allow_origins=['*'] with allow_credentials=True",
+                                    ),
+                                    cwe=cors_rule["cwe"],
+                                )
+                            )
                 except (OSError, PermissionError):
                     pass
 

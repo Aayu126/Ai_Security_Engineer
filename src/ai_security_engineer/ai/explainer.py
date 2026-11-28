@@ -126,6 +126,57 @@ DETERMINISTIC_EXPLANATIONS = {
         "Registering users without an age gate exposes startups to regulatory fines up to ₹200 Crores. "
         "Fix: Add age verification and parental consent gates to user registration flows."
     ),
+    "MOB-001": (
+        "Insecure Android Manifest Configuration (CWE-215, CWE-319): Enabling 'android:debuggable=\"true\"' allows ADB debugger "
+        "attachment and live memory extraction. 'android:allowBackup=\"true\"' permits full extraction of private databases and "
+        "shared preferences via 'adb backup'. Cleartext traffic permits network interception. "
+        "Fix: Set android:debuggable=\"false\", restrict android:allowBackup=\"false\", and enforce HTTPS."
+    ),
+    "MOB-002": (
+        "Exported Android Component Without Permissions (CWE-926): Activities, services, or receivers exported to external "
+        "applications without permission checks enable Intent Injection and unauthorized functionality execution by malicious apps. "
+        "Fix: Set android:exported=\"false\" for internal components, or declare signature-level permissions."
+    ),
+    "MOB-003": (
+        "iOS App Transport Security Bypass (CWE-319): Setting 'NSAllowsArbitraryLoads: true' in Info.plist completely disables "
+        "Apple's App Transport Security (ATS) baseline encryption, allowing unencrypted HTTP connections that expose data to MITM attacks. "
+        "Fix: Remove NSAllowsArbitraryLoads and use HTTPS for all network endpoints."
+    ),
+    "MOB-004": (
+        "Insecure Mobile WebView File Access (CWE-749): Enabling universal or file-based access permissions in WebViews "
+        "allows malicious web pages loaded in the view to read private local app storage and exfiltrate user files. "
+        "Fix: Disable setAllowUniversalAccessFromFileURLs and setAllowFileAccess."
+    ),
+    "SAST-013": (
+        "Insecure Session Cookie Flags (CWE-1004, CWE-614, CWE-1275): Cookies without 'httponly=True' can be read by JavaScript "
+        "during XSS attacks. Cookies without 'secure=True' are transmitted over cleartext HTTP. Missing 'samesite' exposes users to CSRF. "
+        "Fix: Always configure 'httponly=True, secure=True, samesite=\"Lax\"' in response.set_cookie()."
+    ),
+    "SAST-014": (
+        "SQL Injection (CWE-89): Concatenating or interpolating variables directly into SQL queries allows attackers to inject "
+        "arbitrary SQL syntax, bypass authentication, and exfiltrate or delete entire databases. "
+        "Fix: Always use parameterized queries (e.g. cursor.execute(\"SELECT * FROM users WHERE id = %s\", (user_id,)))."
+    ),
+    "SAST-015": (
+        "Path Traversal (CWE-22): Passing unvalidated user paths directly to filesystem operations allows attackers to use "
+        "dot-dot-slash ('../') sequences to escape the web root and read or overwrite arbitrary operating system files. "
+        "Fix: Resolve the path with Path(target).resolve() and verify it starts with the authorized base directory."
+    ),
+    "SAST-016": (
+        "Cross-Site Scripting / XSS (CWE-79): Passing unescaped dynamic strings into HTML rendering sinks like render_template_string "
+        "or Markup allows attackers to inject malicious HTML and JavaScript that runs in victims' browsers. "
+        "Fix: Use static template files with Jinja auto-escaping or sanitize strings with html.escape()."
+    ),
+    "MISC-005": (
+        "Insecure Wildcard CORS with Credentials (CWE-942): Allowing wildcard origin ('*') while simultaneously allowing "
+        "credentials enables arbitrary third-party websites visited by your users to make authenticated cross-origin requests and read private responses. "
+        "Fix: Explicitly whitelist specific trusted frontend domains rather than using wildcard '*'."
+    ),
+    "MISC-006": (
+        "Missing Web Defense-in-Depth Security Headers (CWE-693): Disabling HSTS, nosniff, or anti-clickjacking headers leaves "
+        "users vulnerable to SSL stripping, MIME sniffing attacks, and UI redress / clickjacking. "
+        "Fix: Enable SECURE_HSTS_SECONDS > 0, SECURE_CONTENT_TYPE_NOSNIFF = True, and X-Frame-Options: DENY in settings."
+    ),
 }
 
 

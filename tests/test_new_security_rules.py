@@ -266,10 +266,252 @@ def test_misc_004_ignores_compliant_registration_with_age_gate(tmp_path: Path):
     assert len(misc_004) == 0
 
 
+def test_mob_001_android_manifest_vulnerabilities(tmp_path: Path):
+    """Verify MOB-001 catches debuggable=true, allowBackup=true, and usesCleartextTraffic=true."""
+    from ai_security_engineer.scanners.mobile.scanner import MobileScanner
+    manifest = tmp_path / "AndroidManifest.xml"
+    manifest.write_text(
+        '<manifest xmlns:android="http://schemas.android.com/apk/res/android" package="com.example.app">\n'
+        '  <application android:debuggable="true" android:allowBackup="true" android:usesCleartextTraffic="true">\n'
+        '  </application>\n'
+        '</manifest>\n'
+    )
+
+    scanner = MobileScanner()
+    findings = scanner.scan_file(manifest, tmp_path)
+
+    mob_001 = [f for f in findings if f.rule_id == "MOB-001"]
+    assert len(mob_001) == 3
+    assert any("debug" in f.title.lower() for f in mob_001)
+    assert any("backup" in f.title.lower() for f in mob_001)
+    assert any("cleartext" in f.title.lower() for f in mob_001)
+
+
+def test_mob_002_exported_components(tmp_path: Path):
+    """Verify MOB-002 flags exported Android components without permission guards."""
+    from ai_security_engineer.scanners.mobile.scanner import MobileScanner
+    manifest = tmp_path / "AndroidManifest.xml"
+    manifest.write_text(
+        '<manifest xmlns:android="http://schemas.android.com/apk/res/android" package="com.example.app">\n'
+        '  <application>\n'
+        '    <activity android:name=".SecretActivity" android:exported="true" />\n'
+        '  </application>\n'
+        '</manifest>\n'
+    )
+
+    scanner = MobileScanner()
+    findings = scanner.scan_file(manifest, tmp_path)
+
+    mob_002 = [f for f in findings if f.rule_id == "MOB-002"]
+    assert len(mob_002) == 1
+    assert "SecretActivity" in mob_002[0].description
+
+
+def test_mob_003_ios_ats_bypass(tmp_path: Path):
+    """Verify MOB-003 detects NSAllowsArbitraryLoads in iOS Info.plist."""
+    from ai_security_engineer.scanners.mobile.scanner import MobileScanner
+    plist = tmp_path / "Info.plist"
+    plist.write_text(
+        '<?xml version="1.0" encoding="UTF-8"?>\n'
+        '<plist version="1.0">\n'
+        '<dict>\n'
+        '    <key>NSAppTransportSecurity</key>\n'
+        '    <dict>\n'
+        '        <key>NSAllowsArbitraryLoads</key>\n'
+        '        <true/>\n'
+        '    </dict>\n'
+        '</dict>\n'
+        '</plist>\n'
+    )
+
+    scanner = MobileScanner()
+    findings = scanner.scan_file(plist, tmp_path)
+
+    mob_003 = [f for f in findings if f.rule_id == "MOB-003"]
+    assert len(mob_003) == 1
+
+
+def test_mob_004_insecure_webview_file_access(tmp_path: Path):
+    """Verify MOB-004 detects insecure WebView file access configurations."""
+    from ai_security_engineer.scanners.mobile.scanner import MobileScanner
+    webview_code = tmp_path / "MobileActivity.java"
+    webview_code.write_text(
+        "public class MobileActivity {\n"
+        "    void initWeb(WebView myWebView) {\n"
+        "        myWebView.getSettings().setAllowUniversalAccessFromFileURLs(true);\n"
+        "    }\n"
+        "}\n"
+    )
+
+    scanner = MobileScanner()
+    findings = scanner.scan_file(webview_code, tmp_path)
+
+    mob_004 = [f for f in findings if f.rule_id == "MOB-004"]
+    assert len(mob_004) == 1
+
+
+def test_sast_013_insecure_cookie_flags(tmp_path: Path):
+    """Verify SAST-013 catches set_cookie calls missing httponly, secure, or samesite flags."""
+    cookie_file = tmp_path / "cookies.py"
+    cookie_file.write_text(
+        "from fastapi import Response\n"
+        "def set_auth_token(response: Response, token: str):\n"
+        "    response.set_cookie(key='session_id', value=token)\n"
+    )
+
+    scanner = SASTScanner()
+    findings = scanner.scan_file(cookie_file, tmp_path)
+
+    sast_013 = [f for f in findings if f.rule_id == "SAST-013"]
+    assert len(sast_013) == 1
+    assert "httponly" in sast_013[0].description.lower()
+
+
+def test_sast_013_safe_cookie_flags(tmp_path: Path):
+    """Verify SAST-013 does not flag fully protected cookies."""
+    cookie_file = tmp_path / "safe_cookies.py"
+    cookie_file.write_text(
+        "from fastapi import Response\n"
+        "def set_auth_token(response: Response, token: str):\n"
+        "    response.set_cookie(key='session_id', value=token, httponly=True, secure=True, samesite='Lax')\n"
+    )
+
+    scanner = SASTScanner()
+    findings = scanner.scan_file(cookie_file, tmp_path)
+
+    sast_013 = [f for f in findings if f.rule_id == "SAST-013"]
+    assert len(sast_013) == 0
+
+
+def test_misc_005_insecure_cors_wildcard_credentials(tmp_path: Path):
+    """Verify MISC-005 detects wildcard CORS combined with allow_credentials=True."""
+    cors_file = tmp_path / "cors_config.py"
+    cors_file.write_text(
+        "from fastapi.middleware.cors import CORSMiddleware\n"
+        "app.add_middleware(\n"
+        "    CORSMiddleware,\n"
+        "    allow_origins=['*'],\n"
+        "    allow_credentials=True,\n"
+        ")\n"
+    )
+
+    scanner = SASTScanner()
+    findings = scanner.scan_file(cors_file, tmp_path)
+
+    misc_005 = [f for f in findings if f.rule_id == "MISC-005"]
+    assert len(misc_005) == 1
+
+
+def test_misc_006_disabled_security_headers(tmp_path: Path):
+    """Verify MISC-006 detects explicitly disabled security headers in configuration."""
+    settings_file = tmp_path / "settings.py"
+    settings_file.write_text(
+        "DEBUG = False\n"
+        "SECURE_HSTS_SECONDS = 0\n"
+        "SECURE_CONTENT_TYPE_NOSNIFF = False\n"
+    )
+
+    scanner = SASTScanner()
+    findings = scanner.scan_file(settings_file, tmp_path)
+
+    misc_006 = [f for f in findings if f.rule_id == "MISC-006"]
+    assert len(misc_006) >= 1
+
+
+def test_sast_014_sql_injection_detection(tmp_path: Path):
+    """Verify SAST-014 detects unparameterized dynamic string formatting in execute()."""
+    db_file = tmp_path / "query.py"
+    db_file.write_text(
+        "def get_user_by_name(cursor, username: str):\n"
+        "    cursor.execute(f'SELECT * FROM users WHERE name = {username}')\n"
+    )
+
+    scanner = SASTScanner()
+    findings = scanner.scan_file(db_file, tmp_path)
+
+    sast_014 = [f for f in findings if f.rule_id == "SAST-014"]
+    assert len(sast_014) == 1
+    assert "SQL Injection" in sast_014[0].title
+
+
+def test_sast_014_parameterized_query_not_flagged(tmp_path: Path):
+    """Verify SAST-014 ignores parameterized SQL queries."""
+    db_file = tmp_path / "safe_query.py"
+    db_file.write_text(
+        "def get_user_by_name(cursor, username: str):\n"
+        "    cursor.execute('SELECT * FROM users WHERE name = %s', (username,))\n"
+    )
+
+    scanner = SASTScanner()
+    findings = scanner.scan_file(db_file, tmp_path)
+
+    sast_014 = [f for f in findings if f.rule_id == "SAST-014"]
+    assert len(sast_014) == 0
+
+
+def test_sast_015_path_traversal_detection(tmp_path: Path):
+    """Verify SAST-015 detects user path passed to open() without canonical path containment."""
+    file_ops = tmp_path / "files.py"
+    file_ops.write_text(
+        "def read_user_file(filename: str):\n"
+        "    with open(f'/var/data/{filename}', 'r') as f:\n"
+        "        return f.read()\n"
+    )
+
+    scanner = SASTScanner()
+    findings = scanner.scan_file(file_ops, tmp_path)
+
+    sast_015 = [f for f in findings if f.rule_id == "SAST-015"]
+    assert len(sast_015) == 1
+    assert "Path Traversal" in sast_015[0].title
+
+
+def test_sast_015_safe_path_containment_not_flagged(tmp_path: Path):
+    """Verify SAST-015 does not flag paths checked with resolve() or abspath."""
+    file_ops = tmp_path / "safe_files.py"
+    file_ops.write_text(
+        "from pathlib import Path\n"
+        "def read_user_file(filename: str):\n"
+        "    base_dir = Path('/var/data').resolve()\n"
+        "    target = (base_dir / filename).resolve()\n"
+        "    if not target.is_relative_to(base_dir):\n"
+        "        raise ValueError('Invalid path')\n"
+        "    with open(target, 'r') as f:\n"
+        "        return f.read()\n"
+    )
+
+    scanner = SASTScanner()
+    findings = scanner.scan_file(file_ops, tmp_path)
+
+    sast_015 = [f for f in findings if f.rule_id == "SAST-015"]
+    assert len(sast_015) == 0
+
+
+def test_sast_016_xss_template_injection_detection(tmp_path: Path):
+    """Verify SAST-016 detects unescaped HTML template rendering."""
+    xss_file = tmp_path / "views.py"
+    xss_file.write_text(
+        "from flask import render_template_string\n"
+        "def render_greeting(user_input: str):\n"
+        "    return render_template_string(f'Hello {user_input}!')\n"
+    )
+
+    scanner = SASTScanner()
+    findings = scanner.scan_file(xss_file, tmp_path)
+
+    sast_016 = [f for f in findings if f.rule_id == "SAST-016"]
+    assert len(sast_016) == 1
+    assert "XSS" in sast_016[0].title
+
+
 def test_all_new_rules_have_explanations():
-    """Verify all newly introduced rules have deterministic explanations."""
-    new_rule_ids = ["SEC-009", "SAST-009", "SAST-010", "SAST-011", "SAST-012", "MISC-003", "MISC-004"]
-    for rid in new_rule_ids:
+    """Verify all newly introduced rules across all 3 groups have deterministic explanations."""
+    all_rule_ids = [
+        "SEC-009", "SAST-009", "SAST-010", "SAST-011", "SAST-012", "MISC-003", "MISC-004",
+        "MOB-001", "MOB-002", "MOB-003", "MOB-004", "SAST-013", "SAST-014", "SAST-015", "SAST-016",
+        "MISC-005", "MISC-006"
+    ]
+    for rid in all_rule_ids:
         dummy_finding = Finding(
             rule_id=rid,
             title="Test Title",
