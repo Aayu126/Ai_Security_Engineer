@@ -70,6 +70,7 @@ AI Security Engineer runs entirely on your local computer or inside your CI/CD p
 | :--- | :--- | :--- |
 | **Python** | Pure AST Security Scanning & Manifest Audits | <img src="https://img.shields.io/badge/Python-3776AB?style=flat-square&amp;logo=python&amp;logoColor=white" alt="Python"> <img src="https://img.shields.io/badge/pip-3775A9?style=flat-square&amp;logo=pypi&amp;logoColor=white" alt="pip"> |
 | **Node.js** | Static Manifest Parsing (`package-lock.json`) | <img src="https://img.shields.io/badge/Node.js-339933?style=flat-square&amp;logo=nodedotjs&amp;logoColor=white" alt="Node.js"> <img src="https://img.shields.io/badge/npm-CB3837?style=flat-square&amp;logo=npm&amp;logoColor=white" alt="npm"> |
+| **Mobile (Android & iOS)** | Manifest Security Auditing & Insecure WebViews | <img src="https://img.shields.io/badge/Android-3DDC84?style=flat-square&amp;logo=android&amp;logoColor=white" alt="Android"> <img src="https://img.shields.io/badge/iOS-000000?style=flat-square&amp;logo=apple&amp;logoColor=white" alt="iOS"> |
 | **Containers** | Dockerfile Configuration & Non-Root Auditing | <img src="https://img.shields.io/badge/Docker-2496ED?style=flat-square&amp;logo=docker&amp;logoColor=white" alt="Docker"> |
 | **CI / CD** | Automated Quality Gates & SARIF 2.1.0 Alerts | <img src="https://img.shields.io/badge/GitHub_Actions-2088FF?style=flat-square&amp;logo=github-actions&amp;logoColor=white" alt="GitHub Actions"> <img src="https://img.shields.io/badge/GitLab_CI-FC6D26?style=flat-square&amp;logo=gitlab&amp;logoColor=white" alt="GitLab CI"> |
 | **Operating Systems** | Verified Cross-Platform Support | <img src="https://img.shields.io/badge/Linux-FCC624?style=flat-square&amp;logo=linux&amp;logoColor=black" alt="Linux"> <img src="https://img.shields.io/badge/macOS-000000?style=flat-square&amp;logo=apple&amp;logoColor=white" alt="macOS"> <img src="https://img.shields.io/badge/Windows-0078D6?style=flat-square&amp;logo=windows&amp;logoColor=white" alt="Windows"> |
@@ -104,11 +105,12 @@ Securing software early should be fast, private, and safe:
 
 | Security Domain | Status in v0.1.0 | Detection Mechanism | Implementation Scope & Limitations |
 | :--- | :--- | :--- | :--- |
-| **Hardcoded Secrets** | Implemented | Curated regex patterns & Shannon entropy (>4.2 bits/char) | Detects AWS keys, GitHub tokens, Slack webhooks, OpenAI keys, PEM keys, JWTs, and generic high-entropy assignments. Custom low-entropy strings are not detected. |
-| **Python SAST** | Implemented | Pure Python Abstract Syntax Tree (AST) analysis | Detects command injection, insecure deserialization, dynamic code evaluation, weak hashes, debug modes, and disabled TLS. Limited to Python files; does not track taint flows across multiple modules. |
+| **Hardcoded Secrets** | Implemented | Curated regex patterns & Shannon entropy (>4.2 bits/char) | Detects AWS keys, GitHub tokens, Slack webhooks, OpenAI keys, PEM keys, JWTs, PostgreSQL/MongoDB connection URIs, Supabase service_role keys, and generic high-entropy assignments. Discovered secrets are masked across all outputs. |
+| **Python SAST** | Implemented | Pure Python Abstract Syntax Tree (AST) & Semantic analysis | Detects command injection, insecure deserialization, dynamic code evaluation, weak hashes, debug modes, disabled TLS, missing rate limiting, unbounded file uploads, BOLA/IDOR, verbose error leakage, insecure cookie flags, SQL injection, path traversal, and XSS. |
+| **Mobile Security** | Implemented | XML manifest & Plist parsing | Inspired by MobSF: Audits `AndroidManifest.xml` (debuggable, allowBackup, cleartext traffic, exported components without permissions), iOS `Info.plist` (ATS bypasses), and insecure mobile WebView file access. |
 | **Dependency Checking (SCA)** | Partially Implemented | Static manifest parsing against offline advisory records | Evaluates `requirements.txt` (including version ranges) and `package-lock.json`. Uses an embedded offline database of 8 curated high-impact advisories. Does not replace live vulnerability feeds. Unsupported lockfiles are reported as unsupported. |
-| **Security Misconfiguration** | Implemented | Static pattern heuristics | Detects missing `USER` declarations in Dockerfiles and cleartext `http://` URLs in code and configurations. Does not scan cloud infrastructure (Terraform, Kubernetes). |
-| **Technology Detection** | Implemented | File extension and manifest presence heuristics | Identifies programming languages, dependency lockfiles, Docker containers, and CI/CD workflows. |
+| **Security Misconfiguration & Privacy** | Implemented | Static pattern heuristics | Detects missing `USER` declarations in Dockerfiles, cleartext `http://` URLs, unmasked session replay analytics (DPDP Act), missing minor age consent gates, wildcard CORS with credentials, and disabled baseline HTTP headers. |
+| **Technology Detection** | Implemented | File extension and manifest presence heuristics | Identifies programming languages, dependency lockfiles, Docker containers, mobile frameworks, and CI/CD workflows. |
 | **Automated Remediation** | Implemented | Rule-based code rewrite recipes with AST pre-validation | Automated fixes available for 5 specific patterns (`subprocess shell=False`, `yaml.safe_load`, `hashlib.sha256`, `debug=False`, `verify=True`). Other findings require manual code changes. |
 | **Reporting & Export** | Implemented | Terminal tables, JSON, SARIF 2.1.0, Markdown | Full schema compliance. Markdown output uses dynamic code fence lengths to prevent breakout injection. |
 | **Local AI Explanations** | Implemented | Optional local loopback LLM with offline fallback | Connects strictly to a local loopback service on port 11434. Uses deterministic offline text when AI is disabled or unreachable. External cloud APIs are rejected. |
@@ -243,6 +245,64 @@ ai-security-engineer detect
 # Preview automated fixes without changing any files
 ai-security-engineer fix --dry-run
 ```
+
+---
+
+## 🛡️ Complete Built-in Security Rule Catalog (44 Rules)
+
+AI Security Engineer provides 44 built-in security auditing rules across 5 critical domains:
+
+<details>
+<summary><strong>👉 Click to expand the full 44-rule catalog table</strong></summary>
+
+| Rule ID | Category | Severity | Title | CWE |
+| :--- | :--- | :--- | :--- | :--- |
+| **`SEC-001`** | `SECRETS` | CRITICAL | AWS Access Key ID Exposed | CWE-798 |
+| **`SEC-002`** | `SECRETS` | CRITICAL | AWS Secret Access Key Exposed | CWE-798 |
+| **`SEC-003`** | `SECRETS` | CRITICAL | GitHub Personal Access Token | CWE-798 |
+| **`SEC-004`** | `SECRETS` | HIGH | Slack Token or Webhook URL | CWE-798 |
+| **`SEC-005`** | `SECRETS` | CRITICAL | Private Cryptographic Key (RSA/OpenSSH/PKCS8) | CWE-798 |
+| **`SEC-006`** | `SECRETS` | CRITICAL | OpenAI API Key Exposed | CWE-798 |
+| **`SEC-007`** | `SECRETS` | MEDIUM | JSON Web Token (JWT) in Source Code | CWE-798 |
+| **`SEC-008`** | `SECRETS` | HIGH | Generic High-Entropy API Key / Secret | CWE-798 |
+| **`SEC-009`** | `SECRETS` | CRITICAL | Database URI or Supabase Service Role Key | CWE-798 |
+| **`SAST-001`** | `SAST` | HIGH | Command Injection via `subprocess(shell=True)` | CWE-78 |
+| **`SAST-002`** | `SAST` | HIGH | Command Injection via `os.system()` / `os.popen()` | CWE-78 |
+| **`SAST-003`** | `SAST` | CRITICAL | Insecure Deserialization via `pickle.loads()` | CWE-502 |
+| **`SAST-004`** | `SAST` | HIGH | Insecure YAML Deserialization via `yaml.load()` | CWE-502 |
+| **`SAST-005`** | `SAST` | HIGH | Dangerous Dynamic Code Execution via `eval()` / `exec()` | CWE-95 |
+| **`SAST-006`** | `SAST` | MEDIUM | Weak Cryptographic Hash Function (`md5`, `sha1`) | CWE-328 |
+| **`SAST-007`** | `SAST` | MEDIUM | Debug Mode Enabled in Web Framework (`app.run(debug=True)`) | CWE-489 |
+| **`SAST-008`** | `SAST` | HIGH | Disabled SSL/TLS Certificate Verification (`verify=False`) | CWE-295 |
+| **`SAST-009`** | `SAST` | HIGH | Missing API Rate Limiting on Sensitive Route | CWE-770 |
+| **`SAST-010`** | `SAST` | HIGH | Missing File Upload Size Limit (DoS / Storage Exhaustion) | CWE-400 |
+| **`SAST-011`** | `SAST` | HIGH | Broken Object Level Authorization (BOLA / IDOR) | CWE-639 |
+| **`SAST-012`** | `SAST` | MEDIUM | Verbose Error or Traceback Leakage in Response | CWE-209 |
+| **`SAST-013`** | `SAST` | MEDIUM | Insecure Session Cookie Flags (Missing HttpOnly/Secure/SameSite) | CWE-1004 |
+| **`SAST-014`** | `SAST` | CRITICAL | SQL Injection via Unparameterized Query Execution | CWE-89 |
+| **`SAST-015`** | `SAST` | HIGH | Path Traversal Risk in File Operation (Unsanitized User Path) | CWE-22 |
+| **`SAST-016`** | `SAST` | HIGH | Cross-Site Scripting (XSS) via Unsafe HTML / Template Rendering | CWE-79 |
+| **`MOB-001`** | `MISCONFIG` | HIGH | Insecure Android Manifest (Debuggable / Backup / Cleartext) | CWE-215 |
+| **`MOB-002`** | `MISCONFIG` | HIGH | Exported Android Component Lacking Permission Verification | CWE-926 |
+| **`MOB-003`** | `MISCONFIG` | HIGH | Insecure iOS App Transport Security (ATS) Bypass | CWE-319 |
+| **`MOB-004`** | `SAST` | HIGH | Insecure Mobile WebView File Access / Scripting Permissions | CWE-749 |
+| **`MISC-001`** | `MISCONFIG` | MEDIUM | Dockerfile Running Container as Root (Missing USER) | CWE-250 |
+| **`MISC-002`** | `MISCONFIG` | LOW | Cleartext HTTP URL in Configuration | CWE-319 |
+| **`MISC-003`** | `MISCONFIG` | HIGH | Session Replay Tracking Sensitive Inputs (DPDP PII Leak Risk) | CWE-359 |
+| **`MISC-004`** | `MISCONFIG` | HIGH | Missing Minor Age Verification Gate in Registration Model | CWE-284 |
+| **`MISC-005`** | `MISCONFIG` | HIGH | Insecure Wildcard CORS Configuration with Credentials Allowed | CWE-942 |
+| **`MISC-006`** | `MISCONFIG` | MEDIUM | Disabled or Missing Baseline Web Security Headers | CWE-693 |
+| **`SCA-CVE-2023-32681`** | `SCA` | HIGH | requests: Sensitive Header Leak on HTTP Redirect | CWE-1395 |
+| **`SCA-CVE-2023-45803`** | `SCA` | HIGH | urllib3: Cookie and Auth Header Leak on Cross-Host Redirects | CWE-1395 |
+| **`SCA-CVE-2023-30861`** | `SCA` | HIGH | flask: Session Cookie Tampering Risk | CWE-1395 |
+| **`SCA-CVE-2024-22195`** | `SCA` | MEDIUM | jinja2: Server-Side Template Injection (SSTI) / XSS | CWE-1395 |
+| **`SCA-CVE-2023-49083`** | `SCA` | HIGH | cryptography: NULL Pointer Dereference in PKCS7 Parsing | CWE-1395 |
+| **`SCA-CVE-2021-23337`** | `SCA` | HIGH | lodash: Command Injection / Prototype Pollution | CWE-1395 |
+| **`SCA-CVE-2024-39338`** | `SCA` | HIGH | axios: Server-Side Request Forgery (SSRF) | CWE-1395 |
+| **`SCA-CVE-2022-23529`** | `SCA` | CRITICAL | jsonwebtoken: Remote Code Execution in `verify()` | CWE-1395 |
+| **`SCA-UNSUPPORTED-MANIFEST`** | `SCA` | INFO | Unsupported Dependency Manifest Format Notification | CWE-1395 |
+
+</details>
 
 ---
 
