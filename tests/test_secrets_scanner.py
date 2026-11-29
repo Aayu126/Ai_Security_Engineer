@@ -72,7 +72,7 @@ def test_all_secret_rules_sec_001_through_sec_009_detected(tmp_path: Path):
     openai_key = "sk-" + "proj-1234567890abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ1234567890abcdefghij"
     jwt_token = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJzdWIiOiIxMjM0NTY3ODkwIiwibmFtZSI6IkFsaWNlIn0.SflKxwRJSMeKKF2QT4fwpMeJf36POk6yJV_adQssw5c"
     high_entropy_api = 'api_key = "d41d8cd98f00b204e9800998ecf8427e"'
-    mongo_uri = "mongodb://db_admin:SecretPass999@cluster0.mongodb.net/prod_db"
+    mongo_uri = "mongodb://test_user:TEST_ONLY_NOT_A_REAL_PASSWORD@cluster0.example.invalid/test_db"
     supabase_token = "sb" + "p_9876543210abcdef9876543210abcdef98765432"
 
     content = f"""
@@ -168,7 +168,7 @@ def test_secrets_scanner_non_utf8_encoding_tolerance(tmp_path: Path):
 def test_secrets_scanner_database_uri_with_changeme_detected(tmp_path: Path):
     """Verify database URIs containing default credentials like 'changeme' are detected (not suppressed)."""
     db_file = tmp_path / "database.env"
-    real_uri = "postgres://app_user:changeme@db.internal.corp:5432/production"
+    real_uri = "postgres://app_user:changeme@postgres.example.invalid:5432/production"
     db_file.write_text(f'DATABASE_URL="{real_uri}"\n', encoding="utf-8")
 
     scanner = SecretsScanner()
@@ -260,7 +260,7 @@ def test_secrets_scanner_masking_across_all_report_formats(tmp_path: Path):
 
     secret_raw = "AKIAIOSFODNN7EXAMPLE"
     uri_password_raw = "changeme"
-    db_uri_raw = f"postgres://app_user:{uri_password_raw}@db.internal.corp:5432/production"
+    db_uri_raw = f"postgres://app_user:{uri_password_raw}@postgres.example.invalid:5432/production"
 
     target_file = tmp_path / "config.env"
     target_file.write_text(f"AWS_KEY={secret_raw}\nDATABASE_URL={db_uri_raw}\n", encoding="utf-8")

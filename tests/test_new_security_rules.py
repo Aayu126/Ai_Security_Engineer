@@ -20,10 +20,21 @@ from ai_security_engineer.core.models import Finding, Location, Severity, Catego
 
 def test_sec_009_detects_postgres_and_mongo_connection_strings(tmp_path: Path):
     """Verify SEC-009 catches hardcoded PostgreSQL and MongoDB connection strings with credentials."""
+    mongo_scheme = "mongodb+srv://"
+    synthetic_user = "test_user"
+    synthetic_pass = "TEST_ONLY_NOT_A_REAL_PASSWORD"
+    synthetic_mongo_host = "cluster0.example.invalid"
+    synthetic_db = "test_db"
+    synthetic_mongo_uri = f"{mongo_scheme}{synthetic_user}:{synthetic_pass}@{synthetic_mongo_host}/{synthetic_db}"
+
+    pg_scheme = "postgresql://"
+    synthetic_pg_host = "postgres.example.invalid:5432"
+    synthetic_pg_uri = f"{pg_scheme}{synthetic_user}:{synthetic_pass}@{synthetic_pg_host}/{synthetic_db}"
+
     db_file = tmp_path / "database.py"
     db_file.write_text(
-        'DATABASE_URL = "postgresql://dbuser:supersecretpass@db.production.net:5432/maindb"\n'
-        'MONGO_URI = "mongodb+srv://admin:mypassword123@cluster0.abc.mongodb.net/users"\n'
+        f'DATABASE_URL = "{synthetic_pg_uri}"\n'
+        f'MONGO_URI = "{synthetic_mongo_uri}"\n'
     )
 
     scanner = SecretsScanner()
