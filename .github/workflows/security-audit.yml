@@ -29,17 +29,20 @@ jobs:
           cache: "pip"
 
       - name: Install AI Security Engineer
+        id: install
         run: |
           python -m pip install --upgrade pip
           python -m pip install -e .
 
       - name: Scan source directory for secrets, SAST, and vulnerable dependencies
+        id: scan
         run: |
+          rm -f ai-security-engineer-results.sarif
           ai-security-engineer scan src/ --format sarif --output ai-security-engineer-results.sarif --fail-on HIGH
 
       - name: Upload SARIF report to GitHub Code Scanning
-        uses: github/codeql-action/upload-sarif@v3
-        if: always()
+        uses: github/codeql-action/upload-sarif@v4
+        if: always() && steps.install.outcome == 'success' && hashFiles('ai-security-engineer-results.sarif') != ''
         with:
           sarif_file: ai-security-engineer-results.sarif
           category: ai-security-engineer-scanner

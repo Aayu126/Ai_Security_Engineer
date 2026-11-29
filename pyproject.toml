@@ -23,6 +23,12 @@ classifiers = [
     "Programming Language :: Python :: 3.12",
     "Programming Language :: Python :: 3.13",
 ]
+dependencies = [
+    "click>=8.1.0",
+    "rich>=13.0.0",
+    "packaging>=24.0.0",
+    "pyyaml>=6.0.0",
+]
 
 [project.urls]
 Homepage = "https://github.com/Aayu126/Ai_Security_Engineer"
@@ -30,12 +36,6 @@ Repository = "https://github.com/Aayu126/Ai_Security_Engineer.git"
 Issues = "https://github.com/Aayu126/Ai_Security_Engineer/issues"
 Documentation = "https://github.com/Aayu126/Ai_Security_Engineer#readme"
 Changelog = "https://github.com/Aayu126/Ai_Security_Engineer/blob/main/CHANGELOG.md"
-dependencies = [
-    "click>=8.1.0",
-    "rich>=13.0.0",
-    "packaging>=24.0.0",
-    "pyyaml>=6.0.0",
-]
 
 [project.optional-dependencies]
 dev = [
