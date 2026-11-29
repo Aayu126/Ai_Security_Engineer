@@ -892,8 +892,8 @@ jobs:
         run: ai-security-engineer scan . --format sarif --output ai-security-engineer-results.sarif --fail-on HIGH
 
       - name: Upload to GitHub Code Scanning
-        uses: github/codeql-action/upload-sarif@v3
-        if: always()
+        uses: github/codeql-action/upload-sarif@v4
+        if: success() && hashFiles('ai-security-engineer-results.sarif') != ''
         with:
           sarif_file: ai-security-engineer-results.sarif
           category: ai-security-engineer-scanner
