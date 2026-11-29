@@ -75,7 +75,7 @@ ai-security-engineer fix --yes
 # Run diagnostic health checks on scanner engines and runtime
 ai-security-engineer doctor
 
-# List all 27 registered security rules and CWE mappings
+# List all 44 registered security rules and CWE mappings
 ai-security-engineer rules
 
 # View educational explanation and remediation steps for a specific rule
@@ -84,7 +84,7 @@ ai-security-engineer explain SEC-001
 ```
 
 ## Safety & Privacy Principles
-- **100% Offline & Zero Telemetry:** Source code, configuration, and discovered secrets never leave the local workstation.
+- **Offline Scanning Engine & Zero Telemetry:** Audits run locally with zero telemetry. Source code, configuration files, and discovered secrets are processed purely on the local workstation and never sent to external servers. (Initial package installation requires standard network access to fetch dependencies).
 - **Untrusted Code Safety:** Never executes scanned code, build scripts (`setup.py`), or package install commands.
 - **Secret Redaction:** Exposed tokens, API keys, and credentials are automatically masked across all reports and outputs.
-- **Approval-Based Fixes:** Fixes require confirmation, pre-check syntax with `ast.parse()`, create `.bak` backups, and restore permissions.
+- **Approval-Based Fixes:** Fixes require confirmation, pre-check syntax with `ast.parse()`, create `.bak` backups, and restore permissions. (Repeated runs overwrite `.ai_security_engineer.bak` to preserve the state immediately preceding the latest patch).

@@ -343,7 +343,8 @@ def doctor() -> None:
     # 4. Local AI Service (Optional)
     try:
         req = urllib.request.Request("http://localhost:11434/api/tags", method="GET")
-        with urllib.request.urlopen(req, timeout=0.8) as resp:
+        opener = urllib.request.build_opener(urllib.request.ProxyHandler({}))
+        with opener.open(req, timeout=0.8) as resp:
             if resp.status == 200:
                 table.add_row("Local AI (Ollama)", "[bold green]✔ DETECTED[/bold green]", "Local Ollama service running on port 11434")
             else:

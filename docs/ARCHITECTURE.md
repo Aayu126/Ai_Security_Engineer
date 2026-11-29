@@ -8,39 +8,56 @@ This document describes the internal architecture, component design, and data fl
 
 ```mermaid
 flowchart TD
-    CLI[Click CLI Entry Point] --> Config[Safe Config Loader]
-    CLI --> Walker[Hardened Walker]
-
-    subgraph FilesystemIsolation[Hardened Filesystem Layer]
-        Walker --> TraversalGuard[Anti-Traversal Boundary Guard]
-        Walker --> BinaryFilter[Binary / Size Heuristic]
-        Walker --> IgnoreRules[VCS & Vendor Pruner]
+    CLI["1. CLI (Click Entrypoint: scan / fix / explain / doctor / rules / detect)"]
+    CLI --> Config["Safe Config Loader (Untrusted YAML Isolation)"]
+    CLI --> Engine["2. Audit Engine (Orchestration & Dispatch)"]
+    
+    subgraph FilesystemLayer ["Filesystem Isolation Layer"]
+        Engine --> Walker["3. Hardened Filesystem Walker"]
+        Walker --> TraversalGuard["Boundary Guard (is_relative_to anti-traversal)"]
+        Walker --> SymlinkDefense["Symlink Containment (follow_symlinks=False default)"]
+        Walker --> BinaryFilter["Binary & Size Filter (Null-byte check, <= 5MB)"]
+        Walker --> IgnoredPruner["VCS & Cache Pruner (.git, node_modules, .venv)"]
     end
 
-    FilesystemIsolation --> Dispatcher[Audit Engine]
-
-    subgraph SecurityScanners[5 Specialized Local-First Security Scanners]
-        Dispatcher --> Secrets[Secrets Scanner: Entropy + Curated Signatures]
-        Dispatcher --> SAST[Python AST Visitor: 16 Code & Semantic Rules]
-        Dispatcher --> Mobile[Mobile Scanner: Android Manifest, iOS Plist & Storage]
-        Dispatcher --> SCA[Static Lockfile Parser & Offline Advisory DB]
-        Dispatcher --> Misconfig[Misconfig Scanner: Docker, CORS, Headers & DPDP]
+    subgraph SecurityScanners ["4. Local Security Scanners (44 Registered Rules)"]
+        Walker --> Secrets["Secrets Scanner (SEC-001..009: Regex, Shannon Entropy > 4.2)"]
+        Walker --> SAST["Python SAST Scanner (SAST-001..016: Pure AST Parsing, SQLi, XSS, BOLA, Traversal)"]
+        Walker --> Mobile["Mobile Scanner (MOB-001..004: AndroidManifest, iOS Info.plist, WebViews)"]
+        Walker --> Misconfig["Misconfiguration Scanner (MISC-001..006: Docker Root, Cleartext HTTP, CORS, Headers, DPDP)"]
+        Walker --> SCA["SCA Scanner (SCA-CVE-* & Manifests: Offline Reference DB, Multi-Branch Interval Algebra)"]
     end
 
-    SecurityScanners --> Normalizer[Finding Aggregator & Deduplicator]
+    Secrets --> Aggregator["5. Findings Aggregation (Deduplication, Ranking & Masking)"]
+    SAST --> Aggregator
+    Mobile --> Aggregator
+    Misconfig --> Aggregator
+    SCA --> Aggregator
 
-    subgraph OutputLayer[Multi-Format Reporting & Remediation]
-        Normalizer --> RichRep[Rich Terminal Formatter]
-        Normalizer --> SARIF[SARIF 2.1.0 Exporter]
-        Normalizer --> JSONRep[JSON Exporter]
-        Normalizer --> MarkdownRep[Markdown Exporter]
-        Normalizer --> RemEngine[Approval-Based Remediation Engine]
+    subgraph ReportingPipelines ["6. Reporting Pipelines"]
+        Aggregator --> RichRep["Rich Terminal Report (Tables, Panels, Highlights)"]
+        Aggregator --> JSONRep["Structured JSON Report"]
+        Aggregator --> SARIFRep["SARIF 2.1.0 Report (GitHub Code Scanning)"]
+        Aggregator --> MDRep["Injection-Safe Markdown Report"]
     end
 
-    RemEngine --> DiffPreview[Syntax Unified Diff]
-    DiffPreview --> Prompt{User Approval [y/N]}
-    Prompt -- Approved --> AtomicWriter[Atomic Patcher + .bak Backup]
-    Prompt -- Denied --> Skip[Keep Original]
+    subgraph OptionalAIEngine ["Optional Local AI Explainer (100% Offline by Default)"]
+        CLI -.-> Explainer["AI Explainer (explain --ai)"]
+        Explainer --> Fallback["Deterministic Offline Text (Default)"]
+        Explainer --> LoopbackCheck["Loopback Pinning & Proxy Bypass (ProxyHandler({}))"]
+        LoopbackCheck --> LocalOllama["Local Ollama Daemon (http://127.0.0.1:11434)"]
+    end
+
+    subgraph RemediationPipeline ["7. User-Approved Remediation Engine"]
+        Aggregator --> RemEngine["Remediation Engine (fix / scan --fix)"]
+        RemEngine --> DiffPreview["Syntax-Highlighted Unified Diff Preview"]
+        DiffPreview --> Prompt{"Human Approval Gate [y/N]"}
+        Prompt -- Approved --> SyntaxCheck["AST Syntax Pre-Validation"]
+        SyntaxCheck --> Backup[".ai_security_engineer.bak Snapshot"]
+        Backup --> AtomicWrite["Atomic File Replacement & Permission Restore"]
+        AtomicWrite -- Failure --> Rollback["Instant Rollback from .bak"]
+        Prompt -- Rejected --> Abort["Leave Target Files Untouched"]
+    end
 ```
 
 ---
@@ -99,8 +116,8 @@ flowchart TD
 
 ### `ai_security_engineer.scanners.sca`
 
-* **`LockfileParser`:** Static parser for `requirements.txt` and `package-lock.json`. Never invokes `pip`, `npm`, or other package managers.
-* **`AdvisoryDatabase`:** Offline advisory database checking known CVEs and recommending patched versions.
+* **`LockfileParser` & Manifest Parsers:** Static, zero-execution parsers for Python (`requirements.txt`, `pyproject.toml`, `Pipfile`, `Pipfile.lock`, `poetry.lock`) and Node.js (`package.json`, `package-lock.json` v1/v2/v3, `yarn.lock` v1/v2, `pnpm-lock.yaml`). Never invokes `pip`, `npm`, `yarn`, `pnpm`, or external package managers.
+* **`AdvisoryDatabase`:** Offline, air-gapped advisory database evaluating dependencies using mathematical version-range overlap logic (supporting multi-branch affected release intervals such as urllib3 and flask). Reports unsupported manifests (`Cargo.lock`, `go.mod`) as informational notices (`SCA-UNSUPPORTED-MANIFEST`).
 
 ### `ai_security_engineer.remediation`
 

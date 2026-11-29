@@ -105,18 +105,81 @@ SECRET_PATTERNS: List[SecretPattern] = [
     ),
 ]
 
-FALSE_POSITIVE_HINTS = {
-    "your-key-here", "<key>", "fake-key", "placeholder", "env_var",
+# Multi-word explicit placeholder tokens and template phrases that should never appear in authentic credentials
+EXPLICIT_PLACEHOLDER_PHRASES = {
+    "your-key-here",
+    "your_api_key_here",
+    "your_secret_key_here",
+    "your-api-key-here",
+    "your-secret-key-here",
+    "your_token_here",
+    "your-token-here",
+    "your_password_here",
+    "your-password-here",
+    "insert-key-here",
+    "insert_key_here",
+    "insert_token_here",
+    "insert-token-here",
+    "dummy_secret",
+    "dummy_key",
+    "dummy_secret_key",
+    "example_key",
+    "sample_key",
+    "fake-key",
+    "fake_key",
+    "xxxx-xxxx",
+    "<key>",
+    "<token>",
+    "<password>",
+    "<api_key>",
+    "<secret>",
 }
+
+# Standalone dummy/placeholder tokens that indicate synthetic values ONLY when the
+# extracted credential value itself is this placeholder. They must NOT suppress
+# findings when occurring as a component of a real secret or connection URI
+# (e.g. password 'changeme' in a live database URI must be detected).
+STANDALONE_PLACEHOLDER_VALUES = {
+    "changeme",
+    "placeholder",
+    "env_var",
+    "dummy",
+    "example",
+    "sample",
+    "todo",
+    "xxxx",
+    "xxxxxx",
+}
+
+# Retained for backward-compatibility with existing references
+FALSE_POSITIVE_HINTS = EXPLICIT_PLACEHOLDER_PHRASES | STANDALONE_PLACEHOLDER_VALUES
 
 
 def is_false_positive(secret: str) -> bool:
-    """Filter out common placeholder or dummy secret patterns."""
+    """
+    Filter out synthetic placeholder or dummy secret patterns without suppressing real credentials.
+    
+    1. Does not suppress a finding merely because a word like 'changeme' or 'example'
+       occurs as a substring of a larger credential or connection URI.
+    2. Suppresses explicit template phrases (e.g. 'your_api_key_here', 'dummy_secret').
+    3. Suppresses standalone placeholders when the extracted value itself is the placeholder.
+    4. Suppresses low-entropy repeated character sets.
+    """
     lower_val = secret.lower()
-    for hint in FALSE_POSITIVE_HINTS:
-        if hint in lower_val:
-            return True
-    # Filter repeated single characters (e.g. XXXXXXXXXXXX or 000000000000)
-    if len(set(secret.replace("-", "").replace("_", ""))) <= 2:
+    clean_val = lower_val.strip("\"'<>{}[]() \t\r\n")
+
+    # 1. Exact match against standalone placeholder tokens
+    if clean_val in STANDALONE_PLACEHOLDER_VALUES:
         return True
+
+    # 2. Check for explicit multi-word placeholder phrases
+    for phrase in EXPLICIT_PLACEHOLDER_PHRASES:
+        if phrase in lower_val:
+            return True
+
+    # 3. Filter repeated single characters or pairs (e.g. XXXXXXXXXXXX or 000000000000 or abababababab)
+    clean = re.sub(r"[-_:\s/.]", "", secret)
+    if len(clean) > 0 and len(set(clean)) <= 2:
+        return True
+
     return False

@@ -10,14 +10,12 @@
 </p>
 
 <p align="center">
-  <a href="https://github.com/Aayu126/Ai_Security_Engineer/actions/workflows/ci.yml"><img src="https://img.shields.io/github/actions/workflow/status/Aayu126/Ai_Security_Engineer/ci.yml?branch=main&amp;label=CI&amp;logo=githubactions&amp;logoColor=white&amp;style=flat-square" alt="CI"></a>
-  <a href="https://github.com/Aayu126/Ai_Security_Engineer/actions/workflows/security-audit.yml"><img src="https://img.shields.io/github/actions/workflow/status/Aayu126/Ai_Security_Engineer/security-audit.yml?branch=main&amp;label=Security%20Audit&amp;logo=github&amp;logoColor=white&amp;style=flat-square" alt="Security Audit"></a>
-  <a href="https://pypi.org/project/ai-security-engineer/"><img src="https://img.shields.io/pypi/v/ai-security-engineer?logo=pypi&amp;logoColor=white&amp;style=flat-square" alt="PyPI Version"></a>
-  <a href="https://github.com/pre-commit/pre-commit"><img src="https://img.shields.io/badge/pre--commit-enabled-brightgreen?logo=pre-commit&amp;logoColor=white&amp;style=flat-square" alt="pre-commit"></a>
-  <a href="https://www.python.org/"><img src="https://img.shields.io/badge/Python-3.11%20%7C%203.12%20%7C%203.13-3776AB?logo=python&amp;logoColor=white&amp;style=flat-square" alt="Python Version"></a>
-  <a href="https://opensource.org/licenses/Apache-2.0"><img src="https://img.shields.io/badge/License-Apache_2.0-blue.svg?logo=apache&amp;logoColor=white&amp;style=flat-square" alt="License"></a>
-  <a href="PRIVACY.md"><img src="https://img.shields.io/badge/Telemetry-Zero%20%28100%25%20Offline%29-brightgreen?logo=shield&amp;logoColor=white&amp;style=flat-square" alt="Zero Telemetry"></a>
-  <a href="https://github.com/Aayu126/Ai_Security_Engineer/stargazers"><img src="https://img.shields.io/github/stars/Aayu126/Ai_Security_Engineer?style=social" alt="GitHub Stars"></a>
+  <img src="https://img.shields.io/badge/version-0.1.0-blue?style=flat-square" alt="Version 0.1.0">
+  <img src="https://img.shields.io/badge/Python-3.11%20%7C%203.12%20%7C%203.13-3776AB?logo=python&amp;logoColor=white&amp;style=flat-square" alt="Python Version">
+  <img src="https://img.shields.io/badge/License-Apache_2.0-blue.svg?logo=apache&amp;logoColor=white&amp;style=flat-square" alt="License">
+  <img src="https://img.shields.io/badge/Scanning-100%25%20Local%20%2F%20Zero%20Telemetry-brightgreen?logo=shield&amp;logoColor=white&amp;style=flat-square" alt="Local Scanning">
+  <img src="https://img.shields.io/badge/Tests-269%20passed%20(Windows)-brightgreen?style=flat-square" alt="Tests: 269 passed">
+  <img src="https://img.shields.io/badge/pre--commit-hooks%20included-brightgreen?logo=pre-commit&amp;logoColor=white&amp;style=flat-square" alt="pre-commit">
 </p>
 
 <p align="center">
@@ -41,6 +39,11 @@ ai-security-engineer scan .
 ai-security-engineer fix
 ```
 
+> **CLI Command Aliases:**
+> * `ai-security-engineer`: Primary CLI command.
+> * `aisec`: Official shorthand alias (e.g. `aisec scan .`).
+> * `kavachly`: Legacy compatibility alias retained from early development (deprecated; may be removed in a future major release).
+>
 > **Zero-Install Runner (`uvx`):**
 > ```bash
 > uvx --from git+https://github.com/Aayu126/Ai_Security_Engineer.git ai-security-engineer scan .
@@ -62,7 +65,11 @@ ai-security-engineer fix
 
 AI Security Engineer is an open-source, local-first application security command-line tool. It audits repositories for hardcoded credentials, static code vulnerabilities in Python, known security issues in dependencies, and common infrastructure misconfigurations.
 
-AI Security Engineer runs entirely on your local computer or inside your CI/CD pipelines. It does not send source code, configuration files, or credentials to external clouds or third-party servers.
+### Operational Privacy & Network Clarification
+
+* **Local-First Scanning Engine:** All scanning commands (`ai-security-engineer scan`, `doctor`, `rules`, `detect`, `fix`) execute locally and offline. Scanned source code, configurations, credentials, and scan reports are processed purely in local memory and are never sent to external servers or cloud services. The tool contains zero telemetry or tracking mechanisms.
+* **Installation Requires Internet:** Installing AI Security Engineer (e.g. via `pip install git+...`, `pip install .`, or `uvx`) requires standard internet access to download package dependencies from PyPI and GitHub unless packages are already cached locally.
+* **Optional AI Explanations:** The optional `ai-security-engineer explain --ai` command connects exclusively to a locally running Ollama daemon on loopback port 11434 (`http://127.0.0.1:11434`). It does not send data to cloud LLM providers. When Ollama is offline or `--ai` is omitted, the CLI provides built-in deterministic offline explanations.
 
 ### Supported Ecosystems & Platforms
 
@@ -79,11 +86,23 @@ AI Security Engineer runs entirely on your local computer or inside your CI/CD p
 
 ## Why AI Security Engineer?
 
-Securing software early should be fast, private, and safe:
+### The Problem
 
-* **Local-first and zero telemetry:** Scans run entirely offline. Your source code, secret keys, and scan reports never leave your machine.
-* **Safe auditing of untrusted code:** Security tools frequently scan third-party code, open-source forks, or unfamiliar repositories. AI Security Engineer treats scanned code as untrusted input. It never executes build scripts (`setup.py`, `npm install`), ignores untrusted repository configurations by default, enforces path boundary guards, and skips binary or oversized files.
-* **Approval-based remediation:** Automated fixes are never applied silently. AI Security Engineer shows syntax-highlighted unified diffs, asks for explicit confirmation before changing any file, creates safety backups (`.ai_security_engineer.bak`), pre-checks syntax, and preserves original file permissions.
+Modern software development moves rapidly, but traditional application security testing tools introduce severe organizational and architectural friction:
+
+* **Cloud Privacy & Code Leakage:** Mainstream SAST, secrets, and SCA scanners mandate transmitting proprietary codebase files, environment configurations, and dependency trees to third-party cloud servers. For security-sensitive teams, financial institutions, defense contractors, and developers under strict data residency laws, uploading intellectual property creates unacceptable compliance risk.
+* **Dangerous Execution of Untrusted Code:** Many dependency audit tools invoke package managers (`pip install`, `npm audit`, `setup.py`), unintentionally executing arbitrary scripts from third-party or untrusted repositories during the scan itself.
+* **Noisy Alerts & Low Explainability:** Security scanners frequently dump hundreds of unranked warnings without context, remediation diffs, or guidance on how to fix them safely.
+* **Risky Automated Modifications:** Automated remediation bots often rewrite code silently without syntax validation, creating syntax errors, broken builds, or regressions in production.
+
+### The Solution
+
+AI Security Engineer re-engineers application security auditing from first principles:
+
+* **100% Local-First & Zero Telemetry:** Audits run entirely offline on your local CPU. Not a single line of code, secret key, or diagnostic event ever leaves your machine.
+* **Untrusted-Safe Static Analysis:** Code is treated strictly as untrusted data. AI Security Engineer never executes build scripts, ignores untrusted repository configs by default, restricts file traversal with boundary guards, and skips binary or oversized files.
+* **Pure AST Parsing & Mathematical Range Overlap:** Python code is inspected using pure `ast` syntax trees (no execution), secrets are verified with Shannon entropy, and dependencies are evaluated against curated CVE records using mathematical version interval algebra.
+* **Approval-Gated Remediation:** Automated fixes require human confirmation (`[y/N]`), display syntax-highlighted unified diffs, create automatic snapshot backups (`.ai_security_engineer.bak`), validate syntax with `ast.parse()`, and restore original file permissions.
 
 ---
 
@@ -97,7 +116,7 @@ Securing software early should be fast, private, and safe:
   * **Path Traversal Boundary Detection (`SAST-015` / CWE-22):** Flags untrusted user filenames concatenated into `open()` or `os.path.join()` without path boundary containment (`is_relative_to()`). *(Verified in `tests/test_new_security_rules.py::test_sast_015_path_traversal_detection`)*.
   *(Note: SAST analysis is AST-based syntactic/semantic pattern matching on Python source code; it does not perform inter-procedural dataflow taint propagation or dynamic execution).*
 * **Mobile Application Security (Android & iOS):** Inspired by MobSF, statically audits `AndroidManifest.xml` (detecting `android:debuggable="true"`, `android:allowBackup="true"`, cleartext traffic, and exported components lacking permission guards), iOS `Info.plist` (detecting App Transport Security bypasses via `NSAllowsArbitraryLoads`), and insecure mobile WebView file access permissions.
-* **Dependency Checking (SCA - Offline Reference Engine):** Evaluates dependency manifests (`requirements.txt` for Python, `package-lock.json` for Node.js) against an embedded offline database of **8 curated high-impact advisories** (Requests, Urllib3, Flask, Jinja2, Cryptography, Lodash, Axios, JSONWebToken). Flags exact vulnerable versions, unpinned packages, and version ranges that overlap with known vulnerable versions. Explicitly reports unsupported manifests (`poetry.lock`, `Cargo.lock`, `go.mod`).
+* **Dependency Checking (SCA - Offline Reference Engine):** Evaluates dependency manifests (`requirements.txt`, `pyproject.toml`, `Pipfile`, `Pipfile.lock`, `poetry.lock` for Python; `package.json`, `package-lock.json`, `yarn.lock`, `pnpm-lock.yaml` for Node.js) against an embedded offline database of **8 curated high-impact advisories** (Requests, Urllib3, Flask, Jinja2, Cryptography, Lodash, Axios, JSONWebToken). Flags exact vulnerable versions, unpinned packages, and version ranges that overlap with known vulnerable versions. Explicitly reports unsupported manifests (e.g. `Cargo.lock`, `go.mod`).
   > **⚠️ Important Scope Note on SCA:** This scanner is built strictly for **local, air-gapped, zero-network environments** and uses an embedded reference set of 8 advisories. **It does NOT connect to live vulnerability feeds (such as NIST NVD, GitHub Advisory Database, OSV.dev, or Snyk) and does NOT provide comprehensive vulnerability scanning for every package in the npm or PyPI ecosystems.** Passing the local SCA audit does not guarantee that dependencies are free from uncatalogued CVEs.
 * **Security Misconfiguration & Privacy Compliance:** Identifies Dockerfiles that run containers as root without a non-root `USER` instruction, cleartext `http://` URLs in code and configuration files, unmasked session replay analytics recording sensitive inputs (violating privacy laws like DPDP Act), user registration models lacking minor age verification gates, wildcard CORS configurations with credentials allowed, and missing baseline HTTP defense-in-depth headers.
 * **Technology & Ecosystem Detection:** Automatically discovers project programming languages, supported and unsupported dependency lockfiles, Docker setups, and CI/CD pipeline definitions.
@@ -114,7 +133,7 @@ Securing software early should be fast, private, and safe:
 | **Hardcoded Secrets** | Implemented | Curated regex patterns & Shannon entropy (>4.2 bits/char) | Detects AWS keys, GitHub tokens, Slack webhooks, OpenAI keys, PEM keys, JWTs, PostgreSQL/MongoDB connection URIs, Supabase service_role keys, and generic high-entropy assignments. Discovered secrets are masked across all outputs. |
 | **Python SAST** | Implemented | Pure Python Abstract Syntax Tree (AST) & Semantic analysis | Detects command injection, insecure deserialization, dynamic code evaluation, weak hashes, debug modes, disabled TLS, missing rate limiting, unbounded file uploads, verbose error leakage, and insecure cookie flags. <br><br>**Specific Evidence & Boundaries for Advanced Checks:**<br>• **SQL Injection (`SAST-014`):** Flags raw string formatting (f-strings, `%`, `.format()`) in DB-API/SQLAlchemy execution calls. Validated in `tests/test_new_security_rules.py::test_sast_014_sql_injection_detection`. Does not trace custom multi-file ORM abstraction layers.<br>• **Reflected XSS (`SAST-016`):** Flags unescaped string injection in raw HTTP responses (`Response(f"...")`) and template string rendering. Validated in `test_sast_016_xss_detection`. Client-side DOM XSS is out of scope.<br>• **BOLA / IDOR (`SAST-011`):** Flags record lookups by route parameter without authenticated session checks. Validated in `test_sast_011_detects_bola_idor_flaw`. Complex enterprise RBAC matrices require manual review.<br>• **Path Traversal (`SAST-015`):** Flags unsanitized user inputs in `os.path.join()` without containment checks. Validated in `test_sast_015_path_traversal_detection`. |
 | **Mobile Security** | Implemented | XML manifest & Plist parsing | Inspired by MobSF: Audits `AndroidManifest.xml` (debuggable, allowBackup, cleartext traffic, exported components without permissions), iOS `Info.plist` (ATS bypasses), and insecure mobile WebView file access. |
-| **Dependency Checking (SCA)** | Partially Implemented | Static manifest parsing against offline advisory records | **Curated Offline Reference DB Only (8 Advisories):** Evaluates `requirements.txt` (including version range overlaps) and `package-lock.json` against 8 curated advisories (Requests CVE-2023-32681, Urllib3 CVE-2023-45803, Flask CVE-2023-30861, Jinja2 CVE-2024-22195, Cryptography CVE-2023-49083, Lodash CVE-2021-23337, Axios CVE-2024-39338, JSONWebToken CVE-2022-23529). **Does NOT connect to live CVE feeds (NVD/OSV/Snyk) and does NOT provide exhaustive ecosystem intelligence.** Unflagged packages are not guaranteed safe. Unsupported lockfiles (`poetry.lock`, `Cargo.lock`, `go.mod`) are explicitly reported as unsupported. |
+| **Dependency Checking (SCA)** | Implemented | Static manifest parsing against offline advisory records | **Curated Offline Reference DB Only (8 Advisories):** Evaluates Python manifests (`requirements.txt`, `pyproject.toml`, `Pipfile`, `Pipfile.lock`, `poetry.lock`) and Node.js manifests (`package.json`, `package-lock.json`, `yarn.lock`, `pnpm-lock.yaml`) against 8 curated advisories (Requests CVE-2023-32681, Urllib3 CVE-2023-45803, Flask CVE-2023-30861, Jinja2 CVE-2024-22195, Cryptography CVE-2023-49083, Lodash CVE-2021-23337, Axios CVE-2024-39338, JSONWebToken CVE-2022-23529). **Does NOT connect to live CVE feeds (NVD/OSV/Snyk) and does NOT provide exhaustive ecosystem intelligence.** Unflagged packages are not guaranteed safe. Unsupported lockfiles (such as `Cargo.lock`, `go.mod`) are explicitly reported as unsupported (`SCA-UNSUPPORTED-MANIFEST`). |
 | **Security Misconfiguration & Privacy** | Implemented | Static pattern heuristics | Detects missing `USER` declarations in Dockerfiles, cleartext `http://` URLs, unmasked session replay analytics (DPDP Act), missing minor age consent gates, wildcard CORS with credentials, and disabled baseline HTTP headers. |
 | **Technology Detection** | Implemented | File extension and manifest presence heuristics | Identifies programming languages, dependency lockfiles, Docker containers, mobile frameworks, and CI/CD workflows. |
 | **Automated Remediation** | Implemented | Rule-based code rewrite recipes with AST pre-validation | Automated fixes available for 5 specific patterns (`subprocess shell=False`, `yaml.safe_load`, `hashlib.sha256`, `debug=False`, `verify=True`). Other findings require manual code changes. |
@@ -125,57 +144,92 @@ Securing software early should be fast, private, and safe:
 
 ## How AI Security Engineer Works
 
-```text
-Target Directory or File
-           │
-           ▼
-┌──────────────────────────────────────┐
-│       1. Hardened Walker             │
-│  - Traversal & symlink boundary guard│
-│  - Skip binary and oversized files   │
-│  - Prune VCS and vendor directories  │
-└──────────────────┬───────────────────┘
-                   │
-                   ▼
-┌──────────────────────────────────────┐
-│       2. Safe Config Loader          │
-│  - Isolates untrusted repo configs   │
-│  - Locks security rules and AI paths │
-└──────────────────┬───────────────────┘
-                   │
-                   ▼
-┌──────────────────────────────────────┐
-│       3. Security Audit Engine       │
-│  ├── Secrets Scanner (Regex/Entropy) │
-│  ├── SAST Scanner (Python AST/Semantic)
-│  ├── Mobile Scanner (Android/iOS)    │
-│  ├── SCA Scanner (Lockfile Parsing)  │
-│  └── Misconfig Scanner (Heuristics)  │
-└──────────────────┬───────────────────┘
-                   │
-                   ▼
-┌──────────────────────────────────────┐
-│       4. Normalizer & Reporter       │
-│  - Deduplicates findings             │
-│  - Masks sensitive credentials       │
-│  - Outputs Table, JSON, SARIF, or MD │
-└──────────────────┬───────────────────┘
-                   │
-                   ▼
-┌──────────────────────────────────────┐
-│       5. Remediation Engine          │
-│  - Interactive [y/N] diff preview    │
-│  - AST syntax pre-validation         │
-│  - .ai_security_engineer.bak safety backups      │
-│  - Atomic write & permission restore │
-└──────────────────────────────────────┘
+AI Security Engineer processes target directories through a hardened, zero-execution 7-stage pipeline:
+
+```mermaid
+flowchart TD
+    CLI["1. CLI (Click Entrypoint: scan / fix / explain / doctor / rules / detect)"]
+    CLI --> Config["Safe Config Loader (Untrusted YAML Isolation)"]
+    CLI --> Engine["2. Audit Engine (Orchestration & Dispatch)"]
+    
+    subgraph FilesystemLayer ["Filesystem Isolation Layer"]
+        Engine --> Walker["3. Hardened Filesystem Walker"]
+        Walker --> TraversalGuard["Boundary Guard (is_relative_to anti-traversal)"]
+        Walker --> SymlinkDefense["Symlink Containment (follow_symlinks=False default)"]
+        Walker --> BinaryFilter["Binary & Size Filter (Null-byte check, <= 5MB)"]
+        Walker --> IgnoredPruner["VCS & Cache Pruner (.git, node_modules, .venv)"]
+    end
+
+    subgraph SecurityScanners ["4. Local Security Scanners (44 Registered Rules)"]
+        Walker --> Secrets["Secrets Scanner (SEC-001..009: Regex, Shannon Entropy > 4.2)"]
+        Walker --> SAST["Python SAST Scanner (SAST-001..016: Pure AST Parsing, SQLi, XSS, BOLA, Traversal)"]
+        Walker --> Mobile["Mobile Scanner (MOB-001..004: AndroidManifest, iOS Info.plist, WebViews)"]
+        Walker --> Misconfig["Misconfiguration Scanner (MISC-001..006: Docker Root, Cleartext HTTP, CORS, Headers, DPDP)"]
+        Walker --> SCA["SCA Scanner (SCA-CVE-* & Manifests: Offline Reference DB, Multi-Branch Interval Algebra)"]
+    end
+
+    Secrets --> Aggregator["5. Findings Aggregation (Deduplication, Ranking & Masking)"]
+    SAST --> Aggregator
+    Mobile --> Aggregator
+    Misconfig --> Aggregator
+    SCA --> Aggregator
+
+    subgraph ReportingPipelines ["6. Reporting Pipelines"]
+        Aggregator --> RichRep["Rich Terminal Report (Tables, Panels, Highlights)"]
+        Aggregator --> JSONRep["Structured JSON Report"]
+        Aggregator --> SARIFRep["SARIF 2.1.0 Report (GitHub Code Scanning)"]
+        Aggregator --> MDRep["Injection-Safe Markdown Report"]
+    end
+
+    subgraph OptionalAIEngine ["Optional Local AI Explainer (100% Offline by Default)"]
+        CLI -.-> Explainer["AI Explainer (explain --ai)"]
+        Explainer --> Fallback["Deterministic Offline Text (Default)"]
+        Explainer --> LoopbackCheck["Loopback Pinning & Proxy Bypass (ProxyHandler({}))"]
+        LoopbackCheck --> LocalOllama["Local Ollama Daemon (http://127.0.0.1:11434)"]
+    end
+
+    subgraph RemediationPipeline ["7. User-Approved Remediation Engine"]
+        Aggregator --> RemEngine["Remediation Engine (fix / scan --fix)"]
+        RemEngine --> DiffPreview["Syntax-Highlighted Unified Diff Preview"]
+        DiffPreview --> Prompt{"Human Approval Gate [y/N]"}
+        Prompt -- Approved --> SyntaxCheck["AST Syntax Pre-Validation"]
+        SyntaxCheck --> Backup[".ai_security_engineer.bak Snapshot"]
+        Backup --> AtomicWrite["Atomic File Replacement & Permission Restore"]
+        AtomicWrite -- Failure --> Rollback["Instant Rollback from .bak"]
+        Prompt -- Rejected --> Abort["Leave Target Files Untouched"]
+    end
 ```
 
-1. **Hardened Walker:** Safely collects files in the target directory while ignoring `.git`, `node_modules`, and `.venv`. Files larger than 5 MB, binary files, and symlinks pointing outside the repository root are safely skipped.
-2. **Safe Configuration Loader:** Checks for configuration. Untrusted `.ai_security_engineer.yaml` files inside the scanned repository are ignored by default so malicious projects cannot suppress rules or redirect endpoints.
-3. **Audit Engine:** Runs the Secret, SAST, Mobile, SCA, and Misconfiguration scanners against the collected files.
-4. **Normalizer & Reporter:** Deduplicates findings, masks sensitive tokens, and outputs results in your chosen format.
-5. **Remediation Engine:** When requested, presents unified diffs for auto-fixable issues, asks for approval, creates backups, pre-validates syntax, and atomically applies verified fixes.
+### 7-Stage Architectural Pipeline
+
+1. **CLI Dispatch:** Click CLI processes options, sets verbosity, enforces argument constraints (`--fail-on`, `--severity`), and isolates target paths using double-dash delimiters (`--`) to prevent argument injection.
+2. **Safe Configuration Loader:** Checks for configuration. Untrusted `.ai_security_engineer.yaml` files inside the scanned repository are ignored by default. Even when `--allow-repo-config` is explicitly set, security-critical attributes (`ignored_paths`, custom rules, endpoints) remain strictly locked.
+3. **Hardened Filesystem Walker:** Safely collects files in the target directory while ignoring `.git`, `node_modules`, and `.venv`. Files larger than 5 MB, binary files, and symlinks pointing outside the repository root are safely skipped.
+4. **Local Security Scanners:** Concurrently runs the Secret, SAST, Mobile, SCA, and Misconfiguration scanners against the filtered file set without dynamic code execution.
+5. **Findings Aggregation & Redaction:** Deduplicates overlapping findings across scanners, computes confidence and severity rankings, and immediately masks all sensitive credential tokens.
+6. **Multi-Pipeline Reporting:** Formats verified findings into terminal tables, structured JSON, OASIS SARIF 2.1.0, or injection-safe Markdown.
+7. **User-Approved Remediation Engine:** When `--fix` is passed, computes unified diffs, prompts for explicit human approval (`[y/N]`), creates `.ai_security_engineer.bak` snapshot backups, validates AST syntax pre-patch, and writes verified code atomically.
+
+---
+
+## Supported Manifest & Lockfile Formats
+
+AI Security Engineer statically parses dependencies directly from disk without invoking external package managers (`pip`, `npm`, `yarn`, `pnpm`) or network services:
+
+| Ecosystem | Manifest / Lockfile | Parser Strategy | Vulnerability Check / Advisory Scope |
+| :--- | :--- | :--- | :--- |
+| **Python** | `requirements.txt` | Static specification parser supporting environment markers, version specifiers, and comments | Evaluated against offline CVE advisories |
+| **Python** | `pyproject.toml` | Standard PEP 621 `[project.dependencies]` and Poetry `[tool.poetry.dependencies]` static parser | Evaluated against offline CVE advisories |
+| **Python** | `Pipfile` & `Pipfile.lock` | Static TOML / JSON parser for `[packages]` and lockfile hashes | Evaluated against offline CVE advisories |
+| **Python** | `poetry.lock` | Static TOML parser extracting pinned versions from `[[package]]` tables | Evaluated against offline CVE advisories |
+| **Node.js** | `package.json` | JSON parser for direct `dependencies` and `devDependencies` (supports semver ranges) | Evaluated against offline CVE advisories |
+| **Node.js** | `package-lock.json` | Supports npm lockfile format v1, v2, and v3 (`dependencies` & `packages` trees) | Pinned versions evaluated against offline CVE advisories |
+| **Node.js** | `yarn.lock` | Static line parser supporting Yarn v1 and v2 lockfile formats | Evaluated against offline CVE advisories |
+| **Node.js** | `pnpm-lock.yaml` | Static YAML parser resolving pnpm package trees | Evaluated against offline CVE advisories |
+| **Mobile** | `AndroidManifest.xml` | XML namespace-aware parser for permissions, flags, and exported components | MOB-001 & MOB-002 rules |
+| **Mobile** | `Info.plist` | XML property list parser for App Transport Security and URL schemes | MOB-003 rule |
+| **Containers** | `Dockerfile` | Static parser detecting root `USER` execution and base images | MISC-001 rule |
+| **Go / Rust** | `go.mod`, `Cargo.lock` | Detected during discovery; alerts user of unsupported manifest format | Flagged as `SCA-UNSUPPORTED-MANIFEST` (Info) |
 
 ---
 
@@ -263,57 +317,85 @@ ai-security-engineer fix --dry-run
 
 ## 🛡️ Complete Built-in Security Rule Catalog (44 Rules)
 
-AI Security Engineer provides 44 built-in security auditing rules across 5 critical domains, all fully implemented and registered in the engine (verified via automated test suite):
+AI Security Engineer provides **44 built-in security auditing rules** across 5 critical domains, all fully implemented and registered in the engine (verified via the automated test suite):
 
-<details>
-<summary><strong>👉 Click to expand the full 44-rule catalog table</strong></summary>
+| Domain / Category | Rule Count | Rule IDs | Primary Threat Focus & Standards |
+| :--- | :---: | :--- | :--- |
+| **Secrets Detection** | **9** | `SEC-001` – `SEC-009` | AWS keys, GitHub PATs, Slack webhooks, OpenAI, PEM keys, JWTs, Shannon entropy, DB URIs |
+| **Python SAST** | **16** | `SAST-001` – `SAST-016` | Command injection, deserialization, eval, SQL injection, XSS, BOLA/IDOR, path traversal, weak crypto |
+| **Mobile Security** | **4** | `MOB-001` – `MOB-004` | AndroidManifest flags, exported components, iOS ATS bypass, insecure WebViews |
+| **Misconfiguration & Privacy** | **6** | `MISC-001` – `MISC-006` | Dockerfile root, cleartext HTTP, session replay DPDP leak, minor age consent, CORS, headers |
+| **Software Composition Analysis** | **9** | `SCA-CVE-*` (8) + `SCA-UNSUPPORTED` (1) | Curated high-impact offline advisories (Requests, Urllib3, Flask, Jinja2, etc.) + Unsupported lockfiles |
+| **Total Registered Rules** | **44** | — | **100% offline, zero-network security analysis** |
 
-| Rule ID | Category | Severity | Title | CWE |
+<details open>
+<summary><strong>👉 View Complete Categorized 44-Rule Specification</strong></summary>
+
+### 1. Secrets Detection (9 Rules)
+| Rule ID | Severity | Title | CWE | Detection Heuristic & Validation |
 | :--- | :--- | :--- | :--- | :--- |
-| **`SEC-001`** | `SECRETS` | CRITICAL | AWS Access Key ID Exposed | CWE-798 |
-| **`SEC-002`** | `SECRETS` | CRITICAL | AWS Secret Access Key Exposed | CWE-798 |
-| **`SEC-003`** | `SECRETS` | CRITICAL | GitHub Personal Access Token | CWE-798 |
-| **`SEC-004`** | `SECRETS` | HIGH | Slack Token or Webhook URL | CWE-798 |
-| **`SEC-005`** | `SECRETS` | CRITICAL | Private Cryptographic Key (RSA/OpenSSH/PKCS8) | CWE-798 |
-| **`SEC-006`** | `SECRETS` | CRITICAL | OpenAI API Key Exposed | CWE-798 |
-| **`SEC-007`** | `SECRETS` | MEDIUM | JSON Web Token (JWT) in Source Code | CWE-798 |
-| **`SEC-008`** | `SECRETS` | HIGH | Generic High-Entropy API Key / Secret | CWE-798 |
-| **`SEC-009`** | `SECRETS` | CRITICAL | Database URI or Supabase Service Role Key | CWE-798 |
-| **`SAST-001`** | `SAST` | HIGH | Command Injection via `subprocess(shell=True)` | CWE-78 |
-| **`SAST-002`** | `SAST` | HIGH | Command Injection via `os.system()` / `os.popen()` | CWE-78 |
-| **`SAST-003`** | `SAST` | CRITICAL | Insecure Deserialization via `pickle.loads()` | CWE-502 |
-| **`SAST-004`** | `SAST` | HIGH | Insecure YAML Deserialization via `yaml.load()` | CWE-502 |
-| **`SAST-005`** | `SAST` | HIGH | Dangerous Dynamic Code Execution via `eval()` / `exec()` | CWE-95 |
-| **`SAST-006`** | `SAST` | MEDIUM | Weak Cryptographic Hash Function (`md5`, `sha1`) | CWE-328 |
-| **`SAST-007`** | `SAST` | MEDIUM | Debug Mode Enabled in Web Framework (`app.run(debug=True)`) | CWE-489 |
-| **`SAST-008`** | `SAST` | HIGH | Disabled SSL/TLS Certificate Verification (`verify=False`) | CWE-295 |
-| **`SAST-009`** | `SAST` | HIGH | Missing API Rate Limiting on Sensitive Route | CWE-770 |
-| **`SAST-010`** | `SAST` | HIGH | Missing File Upload Size Limit (DoS / Storage Exhaustion) | CWE-400 |
-| **`SAST-011`** | `SAST` | HIGH | Broken Object Level Authorization (BOLA / IDOR) | CWE-639 |
-| **`SAST-012`** | `SAST` | MEDIUM | Verbose Error or Traceback Leakage in Response | CWE-209 |
-| **`SAST-013`** | `SAST` | MEDIUM | Insecure Session Cookie Flags (Missing HttpOnly/Secure/SameSite) | CWE-1004 |
-| **`SAST-014`** | `SAST` | CRITICAL | SQL Injection via Unparameterized Query Execution | CWE-89 |
-| **`SAST-015`** | `SAST` | HIGH | Path Traversal Risk in File Operation (Unsanitized User Path) | CWE-22 |
-| **`SAST-016`** | `SAST` | HIGH | Cross-Site Scripting (XSS) via Unsafe HTML / Template Rendering | CWE-79 |
-| **`MOB-001`** | `MISCONFIG` | HIGH | Insecure Android Manifest (Debuggable / Backup / Cleartext) | CWE-215 |
-| **`MOB-002`** | `MISCONFIG` | HIGH | Exported Android Component Lacking Permission Verification | CWE-926 |
-| **`MOB-003`** | `MISCONFIG` | HIGH | Insecure iOS App Transport Security (ATS) Bypass | CWE-319 |
-| **`MOB-004`** | `SAST` | HIGH | Insecure Mobile WebView File Access / Scripting Permissions | CWE-749 |
-| **`MISC-001`** | `MISCONFIG` | MEDIUM | Dockerfile Running Container as Root (Missing USER) | CWE-250 |
-| **`MISC-002`** | `MISCONFIG` | LOW | Cleartext HTTP URL in Configuration | CWE-319 |
-| **`MISC-003`** | `MISCONFIG` | HIGH | Session Replay Tracking Sensitive Inputs (DPDP PII Leak Risk) | CWE-359 |
-| **`MISC-004`** | `MISCONFIG` | HIGH | Missing Minor Age Verification Gate in Registration Model | CWE-284 |
-| **`MISC-005`** | `MISCONFIG` | HIGH | Insecure Wildcard CORS Configuration with Credentials Allowed | CWE-942 |
-| **`MISC-006`** | `MISCONFIG` | MEDIUM | Disabled or Missing Baseline Web Security Headers | CWE-693 |
-| **`SCA-CVE-2023-32681`** | `SCA` | HIGH | requests: Sensitive Header Leak on HTTP Redirect | CWE-1395 |
-| **`SCA-CVE-2023-45803`** | `SCA` | HIGH | urllib3: Cookie and Auth Header Leak on Cross-Host Redirects | CWE-1395 |
-| **`SCA-CVE-2023-30861`** | `SCA` | HIGH | flask: Session Cookie Tampering Risk | CWE-1395 |
-| **`SCA-CVE-2024-22195`** | `SCA` | MEDIUM | jinja2: Server-Side Template Injection (SSTI) / XSS | CWE-1395 |
-| **`SCA-CVE-2023-49083`** | `SCA` | HIGH | cryptography: NULL Pointer Dereference in PKCS7 Parsing | CWE-1395 |
-| **`SCA-CVE-2021-23337`** | `SCA` | HIGH | lodash: Command Injection / Prototype Pollution | CWE-1395 |
-| **`SCA-CVE-2024-39338`** | `SCA` | HIGH | axios: Server-Side Request Forgery (SSRF) | CWE-1395 |
-| **`SCA-CVE-2022-23529`** | `SCA` | CRITICAL | jsonwebtoken: Remote Code Execution in `verify()` | CWE-1395 |
-| **`SCA-UNSUPPORTED-MANIFEST`** | `SCA` | INFO | Unsupported Dependency Manifest Format Notification | CWE-1395 |
+| **`SEC-001`** | CRITICAL | AWS Access Key ID Exposed | CWE-798 | Matches `AKIA[0-9A-Z]{16}` credential format |
+| **`SEC-002`** | CRITICAL | AWS Secret Access Key Exposed | CWE-798 | 40-character base64 secret assignments |
+| **`SEC-003`** | CRITICAL | GitHub Personal Access Token | CWE-798 | Matches classic `ghp_` and fine-grained `github_pat_` tokens |
+| **`SEC-004`** | HIGH | Slack Token or Webhook URL | CWE-798 | Matches Slack bot tokens (`xoxb-`, `xoxp-`) and incoming webhook URLs |
+| **`SEC-005`** | CRITICAL | Private Cryptographic Key | CWE-798 | Detects multiline PEM headers (RSA, OPENSSH, EC, DSA, PRIVATE KEY) |
+| **`SEC-006`** | CRITICAL | OpenAI API Key Exposed | CWE-798 | Matches project and service tokens (`sk-`, `sk-proj-`) |
+| **`SEC-007`** | MEDIUM | JSON Web Token (JWT) in Source Code | CWE-798 | Matches 3-part base64url encoded tokens (`ey...`) with valid headers |
+| **`SEC-008`** | HIGH | Generic High-Entropy API Key / Secret | CWE-798 | Shannon entropy analysis (>4.2 bits/char) on variable assignments |
+| **`SEC-009`** | CRITICAL | Exposed Database URI or Supabase Key | CWE-798 | Unmasked PostgreSQL, MongoDB, MySQL, Redis URIs and Supabase `service_role` keys |
+
+### 2. Python Static Analysis (SAST) (16 Rules)
+| Rule ID | Severity | Title | CWE | Detection Heuristic & Validation |
+| :--- | :--- | :--- | :--- | :--- |
+| **`SAST-001`** | HIGH | Command Injection via `subprocess(shell=True)` | CWE-78 | AST visitor detects `shell=True` in `subprocess.run()`, `Popen()`, `call()` |
+| **`SAST-002`** | HIGH | Command Injection Risk via `os.system` | CWE-78 | AST visitor detects untrusted shell invocations in `os.system`, `os.popen` |
+| **`SAST-003`** | CRITICAL | Insecure Deserialization via `pickle.loads()` | CWE-502 | AST visitor flags unpickling untrusted payload bytes |
+| **`SAST-004`** | HIGH | Insecure YAML Deserialization via `yaml.load()` | CWE-502 | AST visitor flags missing `SafeLoader` / `yaml.safe_load` |
+| **`SAST-005`** | HIGH | Dangerous Dynamic Code Execution (`eval`/`exec`) | CWE-95 | AST visitor flags arbitrary string interpretation |
+| **`SAST-006`** | MEDIUM | Weak Cryptographic Hash Function (`md5`, `sha1`) | CWE-328 | AST visitor flags collision-prone digest algorithms |
+| **`SAST-007`** | MEDIUM | Debug Mode Enabled in Web Framework | CWE-489 | AST visitor flags `debug=True` in Flask/Django/FastAPI run commands |
+| **`SAST-008`** | HIGH | Disabled SSL/TLS Certificate Verification | CWE-295 | AST visitor flags `verify=False` in HTTP client calls |
+| **`SAST-009`** | HIGH | Missing API Rate Limiting on Sensitive Route | CWE-770 | AST visitor flags login/checkout routes lacking limiter decorators |
+| **`SAST-010`** | HIGH | Missing File Upload Size Limit | CWE-400 | AST visitor flags multipart file receivers lacking max-content constraints |
+| **`SAST-011`** | HIGH | Broken Object Level Authorization (BOLA/IDOR) | CWE-639 | AST visitor flags route-parameter DB lookups without user ownership checks |
+| **`SAST-012`** | MEDIUM | Verbose Error or Traceback Leakage in Response | CWE-209 | AST visitor flags `traceback.format_exc()` returned directly in responses |
+| **`SAST-013`** | MEDIUM | Insecure Session Cookie Flags | CWE-1004 | AST visitor flags `set_cookie()` missing `HttpOnly`, `Secure`, or `SameSite` |
+| **`SAST-014`** | CRITICAL | SQL Injection via Unparameterized Query Execution | CWE-89 | AST visitor flags raw string formatting (`f"..."`, `%`, `.format()`) in DB queries |
+| **`SAST-015`** | HIGH | Path Traversal Risk in File Operation | CWE-22 | AST visitor flags unsanitized user inputs in `open()`/`os.path.join()` |
+| **`SAST-016`** | HIGH | Cross-Site Scripting (XSS) via Unsafe HTML | CWE-79 | AST visitor flags unescaped variables in raw `Response()` or template strings |
+
+### 3. Mobile Application Security (4 Rules)
+| Rule ID | Severity | Title | CWE | Detection Heuristic & Validation |
+| :--- | :--- | :--- | :--- | :--- |
+| **`MOB-001`** | HIGH | Insecure Android Manifest Configuration | CWE-215 | Flags `android:debuggable="true"`, `allowBackup="true"`, cleartext traffic |
+| **`MOB-002`** | HIGH | Exported Android Component Lacking Permissions | CWE-926 | Flags exported activities/services/receivers without enforcing permissions |
+| **`MOB-003`** | HIGH | Insecure iOS App Transport Security (ATS) Bypass | CWE-319 | Flags `NSAllowsArbitraryLoads = true` or broad domain exceptions in `Info.plist` |
+| **`MOB-004`** | HIGH | Insecure Mobile WebView Permissions | CWE-749 | Flags `setAllowFileAccess(true)`, `setAllowUniversalAccessFromFileURLs`, or bridge exports |
+
+### 4. Security Misconfiguration & Privacy Compliance (6 Rules)
+| Rule ID | Severity | Title | CWE | Detection Heuristic & Validation |
+| :--- | :--- | :--- | :--- | :--- |
+| **`MISC-001`** | MEDIUM | Dockerfile Running Container as Root | CWE-250 | Flags Dockerfiles missing a non-root `USER` declaration |
+| **`MISC-002`** | LOW | Cleartext HTTP URL in Configuration | CWE-319 | Flags non-loopback `http://` URLs in code and environment files |
+| **`MISC-003`** | HIGH | Session Replay Tracking Sensitive Inputs (DPDP) | CWE-359 | Flags Hotjar/Clarity/FullStory recording without input masking |
+| **`MISC-004`** | HIGH | Missing Minor Age Verification Gate | CWE-284 | Flags registration models lacking age verification gates (DPDP Act 2023) |
+| **`MISC-005`** | HIGH | Insecure Wildcard CORS with Credentials Allowed | CWE-942 | Flags `Access-Control-Allow-Origin: *` paired with credentials allowed |
+| **`MISC-006`** | MEDIUM | Disabled or Missing Baseline Web Security Headers | CWE-693 | Flags missing `CSP`, `X-Frame-Options`, `X-Content-Type-Options` |
+
+### 5. Software Composition Analysis (SCA) (9 Rules)
+| Rule ID | Severity | Title | Affected Ecosystem | Curated Advisory & Safe Version |
+| :--- | :--- | :--- | :--- | :--- |
+| **`SCA-CVE-2023-32681`** | HIGH | requests: Sensitive Header Leak on HTTP Redirect | PyPI (`requests`) | Vulnerable `<2.31.0` • Patched: `>=2.31.0` |
+| **`SCA-CVE-2023-45803`** | HIGH | urllib3: Cookie and Auth Header Leak on Cross-Host Redirects | PyPI (`urllib3`) | Vulnerable `<1.26.18 \| >=2.0.0,<2.0.7` • Patched: `1.26.18, 2.0.7` |
+| **`SCA-CVE-2023-30861`** | HIGH | flask: Session Cookie Tampering Risk | PyPI (`flask`) | Vulnerable `<2.2.5 \| >=2.3.0,<2.3.3` • Patched: `2.2.5, 2.3.3` |
+| **`SCA-CVE-2024-22195`** | MEDIUM | jinja2: Server-Side Template Injection (SSTI) / XSS | PyPI (`jinja2`) | Vulnerable `<3.1.3` • Patched: `>=3.1.3` |
+| **`SCA-CVE-2023-49083`** | HIGH | cryptography: NULL Pointer Dereference in PKCS7 | PyPI (`cryptography`) | Vulnerable `<41.0.6` • Patched: `>=41.0.6` |
+| **`SCA-CVE-2021-23337`** | HIGH | lodash: Command Injection / Prototype Pollution | npm (`lodash`) | Vulnerable `<4.17.21` • Patched: `>=4.17.21` |
+| **`SCA-CVE-2024-39338`** | HIGH | axios: Server-Side Request Forgery (SSRF) | npm (`axios`) | Vulnerable `<1.7.4` • Patched: `>=1.7.4` |
+| **`SCA-CVE-2022-23529`** | CRITICAL | jsonwebtoken: Remote Code Execution in `verify()` | npm (`jsonwebtoken`) | Vulnerable `<=8.5.1` • Patched: `>=9.0.0` |
+| **`SCA-UNSUPPORTED-MANIFEST`** | INFO | Unsupported Dependency Manifest Format Notification | Go / Rust / Other | Informs user that format (`Cargo.lock`, `go.mod`) is not yet supported |
+
+> **⚠️ Scope Disclaimer:** The offline SCA database contains a curated reference subset of 8 advisories. It does **not** connect to live vulnerability feeds (NVD, OSV, Snyk) and does not represent an exhaustive security check for all packages. Passing dependencies are not guaranteed CVE-free.
 
 </details>
 
@@ -555,12 +637,227 @@ Duration: 0.124s | Files Scanned: 6
 
 ## Supported Reports and Output Formats
 
-AI Security Engineer supports four output formats:
+AI Security Engineer supports four standardized output formats:
 
-* **Terminal Table (`--format table`):** Colored terminal cards displaying finding location, confidence, severity, CWE tag, and masked code snippet. Untrusted text is escaped against terminal markup injection.
+* **Terminal Table (`--format table`):** Colored terminal cards displaying finding location, confidence, severity, CWE tag, masked code snippet, and actionable fix advice. Untrusted text is escaped against terminal markup injection.
 * **JSON (`--format json`):** Machine-readable format containing full scan statistics, tool version, and structured finding dictionaries.
 * **SARIF (`--format sarif`):** Standard OASIS Static Analysis Results Interchange Format (SARIF 2.1.0). Fully compatible with GitHub Code Scanning alerts.
-* **Markdown (`--format markdown`):** Formatted summary tables and finding details. Code snippets use dynamically expanding fences (` ```` `) to prevent breakout formatting issues.
+* **Markdown (`--format markdown`):** Formatted summary tables and finding details. Code snippets use dynamically expanding fences to prevent breakout formatting issues.
+
+### Concrete Report Format Examples
+
+<details>
+<summary><strong>📄 View Sample JSON Report Output (<code>--format json</code>)</strong></summary>
+
+```json
+{
+  "version": "0.1.0",
+  "tool": "AI Security Engineer",
+  "timestamp": "2026-11-29T05:19:42.800460+00:00",
+  "target": "/workspace/sample-project",
+  "stats": {
+    "files_scanned": 4,
+    "files_skipped": 0,
+    "duration_seconds": 0.18,
+    "total_findings": 3,
+    "severity_counts": {
+      "CRITICAL": 1,
+      "HIGH": 2,
+      "MEDIUM": 0,
+      "LOW": 0,
+      "INFO": 0
+    }
+  },
+  "findings": [
+    {
+      "rule_id": "SAST-003",
+      "title": "Arbitrary Code Execution via Insecure Deserialization (pickle)",
+      "description": "pickle deserialization allows arbitrary code execution if serialized data is untrusted.",
+      "severity": "CRITICAL",
+      "confidence": "HIGH",
+      "category": "SAST",
+      "location": {
+        "file_path": "app.py",
+        "line_start": 20,
+        "line_end": 20,
+        "snippet": "pickle.loads(serialized_data)"
+      },
+      "cwe": "CWE-502",
+      "remediation": {
+        "recipe_id": "RECIPE-PICKLE-JSON",
+        "description": "Replace pickle with json.loads() or a hardened schema validator.",
+        "can_auto_fix": false
+      },
+      "masked_value": "",
+      "id": "eff1c981c303eda0"
+    },
+    {
+      "rule_id": "SEC-001",
+      "title": "AWS Access Key ID Exposed",
+      "description": "Identified hardcoded AWS Access Key ID. (Masked: AKIA************MPLE)",
+      "severity": "CRITICAL",
+      "confidence": "HIGH",
+      "category": "SECRETS",
+      "location": {
+        "file_path": ".env",
+        "line_start": 2,
+        "line_end": 2,
+        "snippet": "AWS_KEY=AKIA************MPLE"
+      },
+      "cwe": "CWE-798",
+      "masked_value": "AKIA************MPLE",
+      "id": "235084e8a2693beb"
+    }
+  ]
+}
+```
+
+</details>
+
+<details>
+<summary><strong>🛡️ View Sample SARIF 2.1.0 Output (<code>--format sarif</code>)</strong></summary>
+
+```json
+{
+  "$schema": "https://raw.githubusercontent.com/oasis-tcs/sarif-spec/master/Schemata/sarif-schema-2.1.0.json",
+  "version": "2.1.0",
+  "runs": [
+    {
+      "tool": {
+        "driver": {
+          "name": "AI Security Engineer",
+          "version": "0.1.0",
+          "informationUri": "https://github.com/Aayu126/Ai_Security_Engineer",
+          "rules": [
+            {
+              "id": "SAST-001",
+              "name": "Command Injection via subprocess shell=True",
+              "shortDescription": { "text": "Command Injection via subprocess shell=True" },
+              "defaultConfiguration": { "level": "error" },
+              "properties": { "tags": ["SAST"], "precision": "high", "cwe": "CWE-78" }
+            }
+          ]
+        }
+      },
+      "results": [
+        {
+          "ruleId": "SAST-001",
+          "level": "error",
+          "message": {
+            "text": "Command Injection via subprocess shell=True: Invocation of subprocess.run with shell=True enables command injection when untrusted input is passed."
+          },
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": { "uri": "app.py" },
+                "region": {
+                  "startLine": 14,
+                  "endLine": 14,
+                  "snippet": { "text": "subprocess.run(f\"echo {command_input}\", shell=True)" }
+                }
+              }
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}
+```
+
+</details>
+
+<details>
+<summary><strong>📝 View Sample Markdown Report Output (<code>--format markdown</code>)</strong></summary>
+
+````markdown
+# 🛡️ AI Security Engineer Security Audit Report
+
+- **Target:** `/workspace/sample-project`
+- **Timestamp:** 2026-11-29T05:20:04.889450+00:00
+- **Duration:** 0.173s
+- **Files Scanned:** 4 | **Total Findings:** 2
+
+## Summary
+
+| Severity | Count |
+| :--- | :--- |
+| **CRITICAL** | 1 |
+| **HIGH** | 1 |
+
+## Detailed Findings
+
+### 1. [CRITICAL] Arbitrary Code Execution via Insecure Deserialization (pickle) (`SAST-003`)
+- **File:** `app.py:20` | **Category:** `SAST` | **Confidence:** `HIGH` | **CWE:** `CWE-502`
+- **Description:** pickle deserialization allows arbitrary code execution if serialized data is untrusted.
+
+```
+pickle.loads(serialized_data)
+```
+- **Remediation:** Replace pickle with json.loads() or a hardened schema validator.
+
+### 2. [HIGH] Command Injection via subprocess shell=True (`SAST-001`)
+- **File:** `app.py:14` | **Category:** `SAST` | **Confidence:** `HIGH` | **CWE:** `CWE-78`
+- **Description:** Invocation of subprocess.run with shell=True enables command injection when untrusted input is passed.
+
+```
+subprocess.run(f"echo {command_input}", shell=True)
+```
+- **Remediation:** Change shell=True to shell=False and split commands into argument arrays.
+````
+
+</details>
+
+---
+
+## Automated Remediation & Safety Backups
+
+AI Security Engineer provides deterministic, verified code repairs through `ai-security-engineer fix` or `scan . --fix`:
+
+```bash
+# Preview proposed diffs without touching source files
+ai-security-engineer fix --dry-run
+
+# Interactively review each proposed fix with [y/N] prompts
+ai-security-engineer fix
+```
+
+### Safety Guarantees During Remediation:
+
+* **Explicit Approval Gate:** Fixes are never applied silently. Each finding presents a syntax-highlighted unified diff and asks for explicit confirmation (`[y/N]`).
+* **Automatic Snapshot Backups (`.ai_security_engineer.bak`):** Before modifying any target file, a local snapshot backup is automatically saved in the same directory (e.g. `app.py.ai_security_engineer.bak`).
+  > **Note on Repeated Runs:** Repeated remediation runs on the same file overwrite an existing `.ai_security_engineer.bak` snapshot, preserving the state immediately preceding the latest patch.
+* **AST Syntax Pre-Validation:** Prior to writing changes to disk, the patched code is compiled with `ast.parse()`. If a recipe introduces a syntax error, the fix aborts immediately with zero modifications.
+* **Atomic File Replacement & Rollback:** Patches are written to temporary files and renamed atomically. If any error occurs during write or permission sync, the original file is restored immediately from backup.
+
+---
+
+## Automated Test Suite Status & Quality Verification
+
+AI Security Engineer enforces strict verification across unit, integration, and security regression suites:
+
+```text
+======================= 269 passed, 3 skipped in 8.78s ========================
+```
+
+| Metric | Verification Result |
+| :--- | :--- |
+| **Test Environment** | **Windows 11 AMD64 (Python 3.13.7, pytest 9.2.0)** |
+| **Total Test Items** | **272 collected test cases** |
+| **Passed Tests** | **269 passed on reported Windows run** |
+| **Failed Tests** | **0 failed** |
+| **Skipped Tests** | **3 skipped** *(Transparently qualified below)* |
+| **Rule Matrix** | **All 44 registered security rules verified against test fixtures** |
+
+### Verified Test Run & Skipped Symlink Tests (Windows Non-Admin)
+
+The 3 skipped tests (`test_symlink_escape_defense`, `test_walker_symlink_outside_root_skipped`, `test_remediation_symlink_target_rejected`) evaluate filesystem symlink containment and boundary traversal defense (CWE-59).
+
+Under Microsoft Windows, creating filesystem symbolic links is privileged by security policy (`SeCreateSymbolicLinkPrivilege`) and requires Windows Developer Mode or elevated Administrator privileges. When executing in a standard non-privileged Windows user environment, these 3 tests detect the privilege barrier and skip cleanly.
+
+### Synthetic Benchmark Scope & Detection Boundaries
+
+The test suite validates detection logic for all 44 security rules using curated synthetic test fixtures. These fixtures establish that each rule's parsing and heuristic visitor triggers as designed under expected conditions. They do not represent measured real-world precision, recall, or false-positive rates across arbitrary production repositories.
 
 ### GitHub Code Scanning Integration
 
@@ -655,12 +952,14 @@ When the `--ai` flag is enabled:
 
 AI Security Engineer adheres to transparent disclosure of what it can and cannot detect:
 
+* **Detection Benchmark Scope:** 100% pass rate across the project's curated synthetic benchmark fixtures for all 44 registered security rules. These fixtures validate baseline detection behavior and do not represent guaranteed real-world precision or recall.
 * **AST Language Scope:** Abstract Syntax Tree scanning in v0.1.0 is implemented for Python. Non-Python files are inspected for secrets, cleartext HTTP, and Docker configurations, but not AST-level logic.
 * **Curated Offline SCA:** The embedded dependency vulnerability database contains 8 high-impact advisories for common libraries (`requests`, `urllib3`, `flask`, `jinja2`, `cryptography`, `lodash`, `axios`, `jsonwebtoken`). It is designed as an offline demonstration subset and does not replace live vulnerability databases (such as NVD or OSV). Dependencies not in this set are not guaranteed secure.
-* **Manifest Coverage:** Dependency scanning currently supports Python `requirements.txt` and Node.js `package-lock.json`. Other lockfiles (`poetry.lock`, `Cargo.lock`, `go.mod`) are detected and reported as unsupported.
+* **Manifest Coverage:** Dependency scanning supports Python (`requirements.txt`, `pyproject.toml`, `Pipfile`, `Pipfile.lock`, `poetry.lock`) and Node.js (`package.json`, `package-lock.json`, `yarn.lock`, `pnpm-lock.yaml`). Other ecosystem manifests (`Cargo.lock`, `go.mod`) are detected and reported as unsupported.
 * **Static Analysis Scope:** Static analysis cannot detect runtime-only business logic flaws, complex multi-step authorization bypasses, or unknown zero-day vulnerabilities in third-party libraries.
-* **Auto-Fix Coverage:** Automated remediation is available for 5 specific patterns. Other findings require manual code changes.
+* **Auto-Fix Coverage & Backup Overwrite:** Automated remediation is available for 5 specific patterns. Other findings require manual code changes. Automated remediation creates safety snapshot backups with the `.ai_security_engineer.bak` extension before applying verified patches; repeated remediation runs on the same file will overwrite an existing `.ai_security_engineer.bak` file, preserving only the state immediately preceding the latest patch.
 * **Windows Symlinks:** On Windows, creating symlinks for testing requires Developer Mode or administrator privileges. In unprivileged environments, symlink creation tests are skipped cleanly.
+* **CLI Aliases & Legacy Compatibility:** `ai-security-engineer` is the primary CLI command and `aisec` is the official shorthand. The `kavachly` command is maintained purely as a legacy compatibility alias from early project development and may be removed in a future major release.
 
 For a full breakdown of coverage across 30 application security domains, read the [Supported Checks Matrix](docs/SUPPORTED_CHECKS.md).
 
@@ -670,8 +969,8 @@ For a full breakdown of coverage across 30 application security domains, read th
 
 Planned enhancements for future releases:
 
-* **Additional Dependency Parsers:** Native support for `poetry.lock`, `Pipfile.lock`, `Cargo.lock`, and `go.mod`.
-* **Extended Python SAST:** Detection of unparameterized SQL queries (SQL injection taint analysis) and server-side template injection (SSTI).
+* **Additional Ecosystem Parsers:** Native support for Rust `Cargo.lock` and Go `go.mod`.
+* **Expanded Taint Tracking:** Inter-procedural taint flow analysis across multi-file Python packages.
 * **Cross-Language AST Scanning:** Static syntax analysis for JavaScript and TypeScript code.
 * **Extended Remediation Recipes:** Auto-fix recipes for weak cryptographic algorithms and container configuration improvements.
 * **Advisory Database Updates:** Expanded offline advisory catalogs with periodic updates.

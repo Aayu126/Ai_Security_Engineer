@@ -29,12 +29,58 @@ class PythonASTSecurityVisitor(ast.NodeVisitor):
         self.file_path_str = file_path_str
         self.source_lines = source_lines
         self.findings: List[Finding] = []
+        # Module-level variable assignments (visible across functions)
+        self.module_vars: dict[str, ast.AST] = {}
+        # Stack of function-level local scopes for strict intra-procedural scope isolation
+        self.scope_stack: list[dict[str, ast.AST]] = []
+
+    @property
+    def local_vars(self) -> dict[str, ast.AST]:
+        """Backward-compatible access to current scope."""
+        if self.scope_stack:
+            return self.scope_stack[-1]
+        return self.module_vars
 
     def _get_snippet(self, node: ast.AST) -> str:
         line_idx = getattr(node, "lineno", 1) - 1
         if 0 <= line_idx < len(self.source_lines):
             return self.source_lines[line_idx].strip()
         return ""
+
+    def _set_scoped_var(self, name: str, val: ast.AST) -> None:
+        """Assign variable in current function scope or module scope."""
+        if self.scope_stack:
+            self.scope_stack[-1][name] = val
+        else:
+            self.module_vars[name] = val
+
+    def visit_Assign(self, node: ast.Assign) -> None:
+        for target in node.targets:
+            if isinstance(target, ast.Name):
+                self._set_scoped_var(target.id, node.value)
+        self.generic_visit(node)
+
+    def visit_AnnAssign(self, node: ast.AnnAssign) -> None:
+        if isinstance(node.target, ast.Name) and node.value:
+            self._set_scoped_var(node.target.id, node.value)
+        self.generic_visit(node)
+
+    def _lookup_var(self, name: str) -> Optional[ast.AST]:
+        """Look up variable in current scope stack (innermost first) or module constants."""
+        for scope in reversed(self.scope_stack):
+            if name in scope:
+                return scope[name]
+        return self.module_vars.get(name)
+
+    def _resolve_node(self, node: ast.AST, depth: int = 0) -> ast.AST:
+        """Resolve an AST node through scoped variable assignment if applicable (bounded depth)."""
+        if depth > 5:
+            return node
+        if isinstance(node, ast.Name):
+            resolved = self._lookup_var(node.id)
+            if resolved is not None and resolved is not node:
+                return self._resolve_node(resolved, depth + 1)
+        return node
 
     def visit_Call(self, node: ast.Call) -> None:
         # 1. SAST-001: Subprocess with shell=True (CWE-78)
@@ -76,12 +122,22 @@ class PythonASTSecurityVisitor(ast.NodeVisitor):
         self.generic_visit(node)
 
     def visit_FunctionDef(self, node: ast.FunctionDef) -> None:
-        self._check_function_routes_and_security(node)
-        self.generic_visit(node)
+        # Push isolated function-level local scope
+        self.scope_stack.append({})
+        try:
+            self._check_function_routes_and_security(node)
+            self.generic_visit(node)
+        finally:
+            self.scope_stack.pop()
 
     def visit_AsyncFunctionDef(self, node: ast.AsyncFunctionDef) -> None:
-        self._check_function_routes_and_security(node)
-        self.generic_visit(node)
+        # Push isolated function-level local scope
+        self.scope_stack.append({})
+        try:
+            self._check_function_routes_and_security(node)
+            self.generic_visit(node)
+        finally:
+            self.scope_stack.pop()
 
     def visit_ExceptHandler(self, node: ast.ExceptHandler) -> None:
         self._check_verbose_error_leakage(node)
@@ -280,6 +336,45 @@ class PythonASTSecurityVisitor(ast.NodeVisitor):
                 )
             )
 
+    def _has_auth_decorator(self, node: ast.FunctionDef | ast.AsyncFunctionDef) -> bool:
+        """Check if function is guarded by an authentication/authorization decorator."""
+        for dec in node.decorator_list:
+            dec_name = ""
+            if isinstance(dec, ast.Name):
+                dec_name = dec.id.lower()
+            elif isinstance(dec, ast.Attribute):
+                dec_name = dec.attr.lower()
+            elif isinstance(dec, ast.Call):
+                if isinstance(dec.func, ast.Name):
+                    dec_name = dec.func.id.lower()
+                elif isinstance(dec.func, ast.Attribute):
+                    dec_name = dec.func.attr.lower()
+            if any(term in dec_name for term in ["auth", "login", "perm", "role", "guard", "protect", "owner"]):
+                return True
+        return False
+
+    def _has_auth_dependency(self, node: ast.FunctionDef | ast.AsyncFunctionDef) -> bool:
+        """Check if FastAPI Depends/Security provides authentication context."""
+        all_defaults = list(node.args.defaults) + [d for d in node.args.kw_defaults if d is not None]
+        for d in all_defaults:
+            if isinstance(d, ast.Call):
+                func_name = ""
+                if isinstance(d.func, ast.Name):
+                    func_name = d.func.id
+                elif isinstance(d.func, ast.Attribute):
+                    func_name = d.func.attr
+                if func_name in {"Depends", "Security"}:
+                    return True
+        return False
+
+    PRIVATE_ENTITIES = {
+        "order", "invoice", "billing", "payment", "user", "account",
+        "profile", "document", "cart", "review", "message", "notification",
+        "report", "medical", "patient", "file", "ticket", "userproduct",
+        "credential", "secret", "card", "transaction", "subscription",
+        "statement", "audit", "record", "claim", "policy", "payroll"
+    }
+
     def _check_bola_idor(self, node: ast.FunctionDef | ast.AsyncFunctionDef) -> None:
         """
         SAST-011 (CWE-639): Broken Object Level Authorization (BOLA / IDOR).
@@ -289,43 +384,54 @@ class PythonASTSecurityVisitor(ast.NodeVisitor):
         if not is_route:
             return
 
-        id_param_names = {
-            "id", "user_id", "account_id", "order_id", "doc_id", "profile_id",
-            "report_id", "file_id", "customer_id", "item_id", "record_id"
-        }
-        matched_id_params = [
-            arg.arg for arg in node.args.args if arg.arg.lower() in id_param_names
-        ]
+        # Collect parameters that look like private object identifiers
+        matched_id_params = []
+        for arg in node.args.args:
+            name = arg.arg.lower()
+            if name in {"session_id", "request_id", "correlation_id", "trace_id"}:
+                continue
+            if name.endswith("_id") or name.endswith("_uuid") or name in {"id", "uuid", "key"}:
+                matched_id_params.append(arg.arg)
+
         if not matched_id_params:
             return
 
+        has_auth_dec = self._has_auth_decorator(node)
+        has_auth_dep = self._has_auth_dependency(node)
+        has_auth_param = any(
+            arg.arg.lower() in {"current_user", "auth_user", "authenticated_user", "user_session", "session_user", "user"}
+            for arg in node.args.args
+        )
+        is_authenticated = has_auth_dec or has_auth_dep or has_auth_param
+
+        fn_name_lower = node.name.lower()
+        param_names_lower = " ".join(matched_id_params).lower()
+
+        targets_private_entity = any(
+            entity in fn_name_lower or entity in param_names_lower
+            for entity in self.PRIVATE_ENTITIES
+        )
+
         performs_lookup = False
         has_ownership_check = False
+        has_public_filter = False
+
+        db_lookup_methods = {"get", "filter", "filter_by", "find_one", "find", "first", "all", "execute", "where"}
 
         for subnode in ast.walk(node):
-            # Check user session / authentication context identifiers
-            if isinstance(subnode, ast.Name) and subnode.id in {
-                "current_user", "auth_user", "request_user", "session_user",
-                "token_user", "user_session", "authenticated_user"
-            }:
-                has_ownership_check = True
-            elif (
-                isinstance(subnode, ast.Attribute)
-                and isinstance(subnode.value, ast.Name)
-                and subnode.value.id in {"request", "g"}
-                and subnode.attr in {"user", "auth", "identity"}
-            ):
-                has_ownership_check = True
-            elif (
-                isinstance(subnode, ast.Subscript)
-                and isinstance(subnode.value, ast.Name)
-                and subnode.value.id == "session"
-            ):
-                has_ownership_check = True
+            # Check model name in queries, e.g. UserProduct.query, Order.filter, db.query(Invoice)
+            if isinstance(subnode, ast.Attribute) and isinstance(subnode.value, ast.Name):
+                receiver_lower = subnode.value.id.lower()
+                if any(entity in receiver_lower for entity in self.PRIVATE_ENTITIES):
+                    targets_private_entity = True
+            elif isinstance(subnode, ast.Call) and isinstance(subnode.func, ast.Attribute) and subnode.func.attr == "query":
+                for q_arg in subnode.args:
+                    if isinstance(q_arg, ast.Name) and any(entity in q_arg.id.lower() for entity in self.PRIVATE_ENTITIES):
+                        targets_private_entity = True
 
             # Check DB lookup invocation
             if isinstance(subnode, ast.Call) and isinstance(subnode.func, ast.Attribute):
-                if subnode.func.attr in {"get", "filter", "filter_by", "find_one", "find", "first", "all", "execute"}:
+                if subnode.func.attr in db_lookup_methods:
                     for arg in subnode.args:
                         if isinstance(arg, ast.Name) and arg.id in matched_id_params:
                             performs_lookup = True
@@ -333,41 +439,97 @@ class PythonASTSecurityVisitor(ast.NodeVisitor):
                             for comp_node in ast.walk(arg):
                                 if isinstance(comp_node, ast.Name) and comp_node.id in matched_id_params:
                                     performs_lookup = True
+                                if isinstance(comp_node, ast.Attribute) and comp_node.attr in {"is_public", "public"}:
+                                    has_public_filter = True
                     for kw in subnode.keywords:
                         if (
                             (isinstance(kw.value, ast.Name) and kw.value.id in matched_id_params)
                             or kw.arg in matched_id_params
                         ):
                             performs_lookup = True
+                        if kw.arg in {"is_public", "public"}:
+                            if isinstance(kw.value, ast.Constant) and kw.value.value is True:
+                                has_public_filter = True
+                        elif kw.arg in {"visibility", "access"}:
+                            if isinstance(kw.value, ast.Constant) and str(kw.value.value).lower() == "public":
+                                has_public_filter = True
+                        elif kw.arg in {"is_published", "published"} and not targets_private_entity:
+                            if isinstance(kw.value, ast.Constant) and kw.value.value is True:
+                                has_public_filter = True
 
-        if performs_lookup and not has_ownership_check:
-            snippet = self._get_snippet(node)
-            self.findings.append(
-                Finding(
-                    rule_id="SAST-011",
-                    title="Potential Broken Object Level Authorization (BOLA / IDOR)",
-                    description=(
-                        f"Route '{node.name}' fetches database records directly using '{', '.join(matched_id_params)}' "
-                        "without verifying ownership against the authenticated user session (IDOR vulnerability)."
-                    ),
-                    severity=Severity.HIGH,
-                    confidence=Confidence.HIGH,
-                    category=Category.SAST,
-                    location=Location(
-                        file_path=self.file_path_str,
-                        line_start=node.lineno,
-                        snippet=snippet,
-                    ),
-                    cwe="CWE-639",
-                    remediation=RemediationRecipe(
-                        recipe_id="RECIPE-BOLA-AUTH-CHECK",
-                        title="Verify resource ownership against current_user",
-                        description="Ensure queries filter by both resource ID and current authenticated user ID.",
-                        target_line_start=node.lineno,
-                        can_auto_fix=False,
-                    ),
-                )
+            # Check genuine ownership checks:
+            # 1. Comparison of record field with user session identity: e.g. obj.user_id == current_user.id
+            if isinstance(subnode, ast.Compare):
+                comp_text = ast.dump(subnode).lower()
+                if any(u in comp_text for u in ["current_user", "request_user", "auth_user", "g.user", "request.user", "user_id"]):
+                    if any(kw in comp_text for kw in ["user_id", "owner_id", "account_id", "creator_id"]):
+                        has_ownership_check = True
+
+            # 2. Query filter keyword checking user ownership: e.g. filter_by(id=item_id, user_id=current_user.id)
+            if isinstance(subnode, ast.Call) and isinstance(subnode.func, ast.Attribute) and subnode.func.attr in {"filter", "filter_by", "where"}:
+                for kw in subnode.keywords:
+                    if kw.arg in {"user_id", "owner_id", "account_id", "creator_id", "user", "owner"}:
+                        kw_dump = ast.dump(kw.value).lower()
+                        if any(u in kw_dump for u in ["current_user", "user", "request", "session", "g"]):
+                            has_ownership_check = True
+                for arg in subnode.args:
+                    arg_dump = ast.dump(arg).lower()
+                    if ("user_id" in arg_dump or "owner_id" in arg_dump) and any(u in arg_dump for u in ["current_user", "user", "request", "session", "g"]):
+                        has_ownership_check = True
+
+            # 3. Dedicated authorization guard function call: verify_owner(obj, current_user), check_ownership(...)
+            if isinstance(subnode, ast.Call):
+                func_id = ""
+                if isinstance(subnode.func, ast.Name):
+                    func_id = subnode.func.id.lower()
+                elif isinstance(subnode.func, ast.Attribute):
+                    func_id = subnode.func.attr.lower()
+                if any(guard in func_id for guard in ["check_owner", "verify_owner", "is_owner", "assert_owner", "check_permission", "authorize"]):
+                    has_ownership_check = True
+
+            # 4. Explicit check on public visibility attribute
+            if isinstance(subnode, ast.Attribute) and subnode.attr in {"is_public", "public"}:
+                has_public_filter = True
+
+        if not performs_lookup:
+            return
+
+        if has_ownership_check:
+            return
+
+        # Genuine public content endpoint suppression only when non-sensitive and explicitly verified public
+        if not targets_private_entity and has_public_filter:
+            return
+
+        # Differentiate confidence: authenticated without ownership check -> MEDIUM, unauthenticated -> HIGH
+        confidence = Confidence.MEDIUM if is_authenticated else Confidence.HIGH
+        snippet = self._get_snippet(node)
+        self.findings.append(
+            Finding(
+                rule_id="SAST-011",
+                title="Potential Broken Object Level Authorization (BOLA / IDOR)",
+                description=(
+                    f"Route '{node.name}' fetches database records directly using '{', '.join(matched_id_params)}' "
+                    "without verifying ownership against the authenticated user session (IDOR vulnerability)."
+                ),
+                severity=Severity.HIGH,
+                confidence=confidence,
+                category=Category.SAST,
+                location=Location(
+                    file_path=self.file_path_str,
+                    line_start=node.lineno,
+                    snippet=snippet,
+                ),
+                cwe="CWE-639",
+                remediation=RemediationRecipe(
+                    recipe_id="RECIPE-BOLA-AUTH-CHECK",
+                    title="Verify resource ownership against current_user",
+                    description="Ensure queries filter by both resource ID and current authenticated user ID.",
+                    target_line_start=node.lineno,
+                    can_auto_fix=False,
+                ),
             )
+        )
 
     def _check_verbose_error_leakage(self, node: ast.ExceptHandler) -> None:
         """
@@ -886,67 +1048,116 @@ class PythonASTSecurityVisitor(ast.NodeVisitor):
                 )
             )
 
+    SQL_KEYWORDS = {
+        "select", "insert", "update", "delete", "drop", "alter",
+        "create", "from", "where", "union", "order", "group", "having"
+    }
+
+    def _get_binop_literals(self, b_node: ast.AST) -> list[str]:
+        lits = []
+        if isinstance(b_node, ast.Constant) and isinstance(b_node.value, str):
+            lits.append(b_node.value)
+        elif isinstance(b_node, ast.BinOp):
+            lits.extend(self._get_binop_literals(b_node.left))
+            lits.extend(self._get_binop_literals(b_node.right))
+        return lits
+
+    def _has_non_constant(self, b_node: ast.AST) -> bool:
+        if isinstance(b_node, ast.Constant):
+            return False
+        if isinstance(b_node, ast.BinOp):
+            return self._has_non_constant(b_node.left) or self._has_non_constant(b_node.right)
+        return True
+
+    def _is_unsafe_sql_expression(self, expr_node: ast.AST) -> tuple[bool, str]:
+        """
+        Determines if an expression represents dynamically concatenated/formatted SQL query.
+        Returns (is_unsafe, format_type).
+        """
+        node = self._resolve_node(expr_node)
+
+        # 1. f-string: ast.JoinedStr
+        if isinstance(node, ast.JoinedStr):
+            has_variable = any(isinstance(v, ast.FormattedValue) for v in node.values)
+            if has_variable:
+                for part in node.values:
+                    if isinstance(part, ast.Constant) and isinstance(part.value, str):
+                        words = set(re.findall(r"\w+", part.value.lower()))
+                        if words & self.SQL_KEYWORDS:
+                            return True, "f-string interpolation"
+
+        # 2. Binary operations: + (concatenation) or % (formatting)
+        elif isinstance(node, ast.BinOp):
+            if isinstance(node.op, ast.Add):
+                literals = self._get_binop_literals(node)
+                combined_text = " ".join(literals).lower()
+                words = set(re.findall(r"\w+", combined_text))
+                if words & self.SQL_KEYWORDS and self._has_non_constant(node):
+                    return True, "string concatenation (+)"
+            elif isinstance(node.op, ast.Mod):
+                left = self._resolve_node(node.left)
+                if isinstance(left, ast.Constant) and isinstance(left.value, str):
+                    words = set(re.findall(r"\w+", left.value.lower()))
+                    if words & self.SQL_KEYWORDS:
+                        return True, "string modulo (%) formatting"
+
+        # 3. Call to .format(...)
+        elif isinstance(node, ast.Call) and isinstance(node.func, ast.Attribute) and node.func.attr == "format":
+            target = self._resolve_node(node.func.value)
+            if isinstance(target, ast.Constant) and isinstance(target.value, str):
+                words = set(re.findall(r"\w+", target.value.lower()))
+                if words & self.SQL_KEYWORDS and (node.args or node.keywords):
+                    return True, "str.format() interpolation"
+
+        # 4. Call to text(...) where inner argument is dynamic SQL
+        elif isinstance(node, ast.Call):
+            func_name = ""
+            if isinstance(node.func, ast.Name):
+                func_name = node.func.id
+            elif isinstance(node.func, ast.Attribute):
+                func_name = node.func.attr
+            if func_name == "text" and node.args:
+                inner_unsafe, inner_reason = self._is_unsafe_sql_expression(node.args[0])
+                if inner_unsafe:
+                    return True, f"sqlalchemy.text({inner_reason})"
+
+        return False, ""
+
     def _check_sql_injection(self, node: ast.Call) -> None:
         """
         SAST-014 (CWE-89): SQL Injection via Unparameterized Query Execution.
-        Detects dynamic query formatting (f-strings, % formatting, concatenation) in database execute() methods.
+        Detects dynamic query formatting (f-strings, % formatting, concatenation) in database
+        execute() methods or SQLAlchemy text() constructors.
         """
         func = node.func
-        is_db_exec = False
-        if isinstance(func, ast.Attribute) and func.attr in {"execute", "executemany", "raw"}:
-            is_db_exec = True
-        elif isinstance(func, ast.Name) and func.id in {"execute", "raw"}:
-            is_db_exec = True
+        is_sql_sink = False
+        sink_name = ""
 
-        if not is_db_exec or not node.args:
+        db_methods = {"execute", "executemany", "raw", "execute_sql"}
+        if isinstance(func, ast.Attribute) and func.attr in db_methods:
+            is_sql_sink = True
+            sink_name = f".{func.attr}()"
+        elif isinstance(func, ast.Name) and func.id in db_methods:
+            is_sql_sink = True
+            sink_name = f"{func.id}()"
+        elif (isinstance(func, ast.Name) and func.id == "text") or (isinstance(func, ast.Attribute) and func.attr == "text"):
+            is_sql_sink = True
+            sink_name = "text()"
+
+        if not is_sql_sink or not node.args:
             return
 
         first_arg = node.args[0]
-        is_dynamic_query = False
-        sql_keywords = {"select", "insert", "update", "delete", "drop", "alter", "create", "from", "where", "union"}
+        is_unsafe, format_type = self._is_unsafe_sql_expression(first_arg)
 
-        # 1. f-string: ast.JoinedStr
-        if isinstance(first_arg, ast.JoinedStr):
-            for part in first_arg.values:
-                if isinstance(part, ast.Constant) and isinstance(part.value, str):
-                    words = set(re.findall(r"\w+", part.value.lower()))
-                    if words & sql_keywords:
-                        is_dynamic_query = True
-                        break
-
-        # 2. String formatting %: ast.BinOp (Mod) or + (Add)
-        elif isinstance(first_arg, ast.BinOp):
-            def _get_literals(b_node: ast.AST) -> list[str]:
-                lits = []
-                if isinstance(b_node, ast.Constant) and isinstance(b_node.value, str):
-                    lits.append(b_node.value)
-                elif isinstance(b_node, ast.BinOp):
-                    lits.extend(_get_literals(b_node.left))
-                    lits.extend(_get_literals(b_node.right))
-                return lits
-
-            literals = _get_literals(first_arg)
-            combined_text = " ".join(literals).lower()
-            words = set(re.findall(r"\w+", combined_text))
-            if words & sql_keywords:
-                is_dynamic_query = True
-
-        # 3. String .format(...) call
-        elif isinstance(first_arg, ast.Call) and isinstance(first_arg.func, ast.Attribute):
-            if first_arg.func.attr == "format":
-                if isinstance(first_arg.func.value, ast.Constant) and isinstance(first_arg.func.value.value, str):
-                    words = set(re.findall(r"\w+", first_arg.func.value.value.lower()))
-                    if words & sql_keywords:
-                        is_dynamic_query = True
-
-        if is_dynamic_query:
+        if is_unsafe:
             snippet = self._get_snippet(node)
             self.findings.append(
                 Finding(
                     rule_id="SAST-014",
                     title="SQL Injection via Unparameterized Query Execution",
                     description=(
-                        "SQL query is constructed using dynamic string formatting or interpolation in execute(). "
+                        f"SQL query is constructed using dynamic {format_type} in {sink_name}. "
                         "Untrusted input can alter query logic, leading to data exfiltration or unauthorized database modification."
                     ),
                     severity=Severity.CRITICAL,
@@ -961,137 +1172,508 @@ class PythonASTSecurityVisitor(ast.NodeVisitor):
                     remediation=RemediationRecipe(
                         recipe_id="RECIPE-PARAMETRIZED-SQL",
                         title="Use parameterized SQL queries",
-                        description="Replace string formatting with parameterized placeholders ('%s' or '?') and pass query variables as parameters.",
+                        description="Replace string formatting with parameterized placeholders ('%s' or ':param') and pass query variables as parameters.",
                         target_line_start=node.lineno,
                         can_auto_fix=False,
                     ),
                 )
             )
+
+    def _is_trusted_base_dir(self, node: ast.AST) -> bool:
+        """
+        Check if an AST expression represents a trusted base directory.
+        Trusted: uppercase constant identifier (BASE_DIR, UPLOAD_DIR), string constant, or Path resolution of constant.
+        Untrusted: function parameters (user_dir, folder, path, untrusted_dir, upload_folder).
+        """
+        resolved = self._resolve_node(node)
+        if isinstance(resolved, ast.Constant) and isinstance(resolved.value, str):
+            # String literal directory, e.g. "/var/app/uploads"
+            return not (".." in resolved.value)
+        if isinstance(resolved, ast.Name):
+            # Check uppercase naming convention (module constant) or registered module-level variable
+            if resolved.id.isupper() or resolved.id in self.module_vars:
+                return True
+            # Reject lowercase function parameters / variables
+            return False
+        if isinstance(resolved, ast.Call):
+            func = resolved.func
+            func_name = ""
+            if isinstance(func, ast.Name):
+                func_name = func.id
+            elif isinstance(func, ast.Attribute):
+                func_name = func.attr
+            if func_name in {"resolve", "absolute", "abspath", "realpath", "Path", "str"}:
+                inner = getattr(func, "value", None) or (resolved.args[0] if resolved.args else None)
+                if inner:
+                    return self._is_trusted_base_dir(inner)
+        return False
+
+    def _is_joined_to_trusted_base(self, node: ast.AST) -> tuple[bool, bool]:
+        """
+        Determine if a path is constructed by joining onto a base directory.
+        Returns (is_joined, is_base_trusted).
+        """
+        resolved = self._resolve_node(node)
+        # 1. Path division: BASE_DIR / clean_name
+        if isinstance(resolved, ast.BinOp):
+            if isinstance(resolved.op, ast.Div):
+                is_base_trusted = self._is_trusted_base_dir(resolved.left)
+                return True, is_base_trusted
+            elif isinstance(resolved.op, ast.Add):
+                is_base_trusted = self._is_trusted_base_dir(resolved.left)
+                return True, is_base_trusted
+
+        # 2. os.path.join(base_dir, clean_name) or Path.joinpath
+        elif isinstance(resolved, ast.Call):
+            func = resolved.func
+            func_name = ""
+            if isinstance(func, ast.Attribute):
+                func_name = func.attr
+                if func_name == "joinpath":
+                    is_base_trusted = self._is_trusted_base_dir(func.value)
+                    return True, is_base_trusted
+            elif isinstance(func, ast.Name):
+                func_name = func.id
+
+            if func_name in {"join", "joinpath"} and resolved.args:
+                is_base_trusted = self._is_trusted_base_dir(resolved.args[0])
+                return True, is_base_trusted
+
+        return False, False
+
+    def _is_path_containment_checked(self, node: ast.AST, target_arg: Optional[ast.AST] = None) -> bool:
+        """
+        Check if verified path boundary canonicalization/containment is enforced.
+        - Canonical containment (is_relative_to, commonpath) or trailing-separator prefix check is accepted.
+        - safe_join(BASE_DIR, ...) is accepted only when its result is actually the opened target.
+        - Filename sanitization (secure_filename, basename) alone is NOT accepted; it must be joined to a trusted base directory.
+        """
+        line_idx = getattr(node, "lineno", 1) - 1
+        start_window = max(0, line_idx - 25)
+        surrounding_text = "\n".join(self.source_lines[start_window : line_idx + 1])
+
+        # 1. Canonical containment methods:
+        # is_relative_to enforces exact directory boundary containment
+        # commonpath enforces exact path component boundary
+        if "is_relative_to" in surrounding_text or "commonpath" in surrounding_text:
+            return True
+
+        # 2. Separator-enforced prefix check:
+        # Must enforce a trailing directory separator (e.g., + os.sep or + "/" or + "\\")
+        # to prevent prefix collisions like /var/app/uploads vs /var/app/uploads_evil
+        sep_patterns = [
+            r'startswith\s*\([^)]*[\+\,]\s*["\'][\/\\]["\']\s*\)',
+            r'startswith\s*\([^)]*[\+\,]\s*os\.sep\s*\)',
+            r'startswith\s*\([^)]*[\+\,]\s*os\.path\.sep\s*\)',
+            r'startswith\s*\(\s*f["\'][^"\']*[\/\\]["\']\s*\)',
+            r'startswith\s*\(\s*["\'][^"\']*[\/\\]["\']\s*\)',
+        ]
+        for pat in sep_patterns:
+            if re.search(pat, surrounding_text):
+                return True
+
+        # 3. safe_join verification:
+        # Verify that safe_join is used AND its result is the target being opened
+        if "safe_join" in surrounding_text:
+            if target_arg is not None:
+                resolved_target = self._resolve_node(target_arg)
+                if isinstance(resolved_target, ast.Call):
+                    func_name = ""
+                    if isinstance(resolved_target.func, ast.Name):
+                        func_name = resolved_target.func.id
+                    elif isinstance(resolved_target.func, ast.Attribute):
+                        func_name = resolved_target.func.attr
+                    if func_name == "safe_join":
+                        if resolved_target.args and self._is_trusted_base_dir(resolved_target.args[0]):
+                            return True
+            else:
+                return True
+
+        # 4. Filename sanitization (secure_filename or basename) + Trusted Base Directory:
+        # Sanitization ALONE is not containment.
+        # It is only safe when the target is confirmed to be joined to a trusted base directory!
+        if ("secure_filename" in surrounding_text or "basename" in surrounding_text) and target_arg is not None:
+            resolved_target = self._resolve_node(target_arg)
+            is_joined_to_base, base_trusted = self._is_joined_to_trusted_base(resolved_target)
+            if is_joined_to_base and base_trusted:
+                return True
+
+        # Note: bare resolve(), bare abspath(), commonprefix, and bare startswith(base_dir)
+        # without trailing path separator are NOT accepted as safe containment.
+        return False
+
+    def _is_dynamic_path(self, expr_node: ast.AST) -> tuple[bool, str]:
+        """Determine if an AST expression represents a dynamic / user-provided filesystem path."""
+        node = self._resolve_node(expr_node)
+
+        # 1. f-string
+        if isinstance(node, ast.JoinedStr):
+            if any(isinstance(v, ast.FormattedValue) for v in node.values):
+                return True, "f-string path composition"
+
+        # 2. String concatenation (+) or Path division (/)
+        elif isinstance(node, ast.BinOp):
+            if isinstance(node.op, ast.Add) and self._has_non_constant(node):
+                return True, "path string concatenation (+)"
+            elif isinstance(node.op, ast.Div):
+                return True, "Path division (/)"
+
+        # 3. Call to os.path.join, Path.joinpath, or path wrapper functions
+        elif isinstance(node, ast.Call):
+            func = node.func
+            func_name = ""
+            if isinstance(func, ast.Attribute):
+                func_name = func.attr
+                # Method call on dynamic object, e.g. (base / user).resolve()
+                if func_name in {"resolve", "absolute"}:
+                    is_dyn, reason = self._is_dynamic_path(func.value)
+                    if is_dyn:
+                        return True, reason
+            elif isinstance(func, ast.Name):
+                func_name = func.id
+
+            if func_name in {"join", "joinpath"}:
+                if any(self._has_non_constant(arg) for arg in node.args):
+                    return True, "os.path.join() with dynamic argument"
+            elif func_name in {"abspath", "realpath", "normpath", "Path", "str", "basename", "secure_filename"}:
+                for arg in node.args:
+                    is_dyn, inner_reason = self._is_dynamic_path(arg)
+                    if is_dyn:
+                        return True, inner_reason
+
+        # 4. Variable with path-like identifier
+        elif isinstance(node, ast.Name) and node.id not in {"self", "cls", "None"}:
+            if any(kw in node.id.lower() for kw in ["file", "path", "name", "target", "doc", "upload", "user", "image", "item"]):
+                return True, f"unvalidated path variable '{node.id}'"
+
+        return False, ""
 
     def _check_path_traversal(self, node: ast.Call) -> None:
         """
         SAST-015 (CWE-22): Path Traversal in File Operations.
-        Detects user-controlled or dynamically concatenated paths passed into open(), os.remove(), or send_file() without path boundary validation.
+        Detects user-controlled or dynamically concatenated paths passed into open(),
+        Path.read_text(), os.remove(), or send_file() without canonical containment checks.
         """
         func = node.func
         is_file_op = False
-        if isinstance(func, ast.Name) and func.id in {"open", "send_file"}:
+        op_name = ""
+
+        if isinstance(func, ast.Name) and func.id in {"open", "send_file", "FileResponse"}:
             is_file_op = True
+            op_name = func.id
         elif isinstance(func, ast.Attribute):
-            if isinstance(func.value, ast.Name) and func.value.id in {"os", "shutil"} and func.attr in {"remove", "unlink", "rmdir", "rmtree", "listdir", "scandir"}:
+            if isinstance(func.value, ast.Name) and func.value.id in {"os", "shutil"} and \
+               func.attr in {"remove", "unlink", "rmdir", "rmtree", "listdir", "scandir"}:
                 is_file_op = True
-            elif func.attr in {"send_file", "FileResponse", "read_text"}:
+                op_name = f"{func.value.id}.{func.attr}"
+            elif func.attr in {"send_file", "FileResponse", "read_text", "write_text", "read_bytes", "write_bytes", "open"}:
                 is_file_op = True
+                op_name = func.attr
 
-        if not is_file_op or not node.args:
+        if not is_file_op:
             return
 
-        first_arg = node.args[0]
-        is_dynamic_path = False
-        if isinstance(first_arg, ast.JoinedStr):
-            is_dynamic_path = True
-        elif isinstance(first_arg, ast.BinOp) and isinstance(first_arg.op, ast.Add):
-            is_dynamic_path = True
-        elif isinstance(first_arg, ast.Name) and first_arg.id not in {"self", "cls"}:
-            if any(kw in first_arg.id.lower() for kw in ["file", "path", "name", "target", "doc", "upload", "user", "image"]):
-                is_dynamic_path = True
+        target_arg: Optional[ast.AST] = None
+        if node.args:
+            target_arg = node.args[0]
+        elif isinstance(func, ast.Attribute) and func.attr in {"read_text", "write_text", "read_bytes", "write_bytes", "open"}:
+            target_arg = func.value
 
-        if not is_dynamic_path:
+        if not target_arg:
             return
 
-        line_idx = getattr(node, "lineno", 1) - 1
-        start_window = max(0, line_idx - 15)
-        surrounding_text = "\n".join(self.source_lines[start_window : line_idx + 1])
-        has_containment = any(kw in surrounding_text for kw in ["abspath", "resolve", "secure_filename", "safe_join", "commonpath", "commonprefix", "is_relative_to", "basename", "startswith"])
+        first_arg = target_arg
+        is_dynamic, reason = self._is_dynamic_path(first_arg)
 
-        if not has_containment:
-            snippet = self._get_snippet(node)
-            self.findings.append(
-                Finding(
-                    rule_id="SAST-015",
-                    title="Path Traversal Risk in File Operation (Unsanitized User Path)",
+        if not is_dynamic:
+            return
+
+        if self._is_path_containment_checked(node, target_arg):
+            return
+
+        snippet = self._get_snippet(node)
+        self.findings.append(
+            Finding(
+                rule_id="SAST-015",
+                title="Path Traversal Risk in File Operation (Unsanitized User Path)",
+                description=(
+                    f"Filesystem operation '{op_name}' receives dynamic path via {reason} without "
+                    "canonical containment validation (e.g. is_relative_to(), resolve(), or secure_filename()). "
+                    "An attacker using '../' dot-dot sequences can traverse directories to read or modify arbitrary host files."
+                ),
+                severity=Severity.HIGH,
+                confidence=Confidence.HIGH,
+                category=Category.SAST,
+                location=Location(
+                    file_path=self.file_path_str,
+                    line_start=node.lineno,
+                    snippet=snippet,
+                ),
+                cwe="CWE-22",
+                remediation=RemediationRecipe(
+                    recipe_id="RECIPE-SECURE-PATH",
+                    title="Enforce canonical path boundary containment",
                     description=(
-                        "Filesystem operation receives dynamic path without canonical containment validation (e.g. resolve() or abspath). "
-                        "An attacker using '../' dot-dot sequences can read or delete arbitrary host files."
+                        "Validate that Path(target).resolve().is_relative_to(base_dir) before accessing the filesystem. "
+                        "Note on residual TOCTOU limitation: Concurrent processes could alter symlinks between validation and open(); "
+                        "for high-assurance environments, use file descriptors with O_NOFOLLOW / openat or ensure upload directories disallow symlink creation."
                     ),
-                    severity=Severity.HIGH,
-                    confidence=Confidence.MEDIUM,
-                    category=Category.SAST,
-                    location=Location(
-                        file_path=self.file_path_str,
-                        line_start=node.lineno,
-                        snippet=snippet,
-                    ),
-                    cwe="CWE-22",
-                    remediation=RemediationRecipe(
-                        recipe_id="RECIPE-SECURE-PATH",
-                        title="Enforce canonical path boundary containment",
-                        description="Validate that Path(target).resolve() is within the allowed base directory before accessing the filesystem.",
-                        target_line_start=node.lineno,
-                        can_auto_fix=False,
-                    ),
-                )
+                    target_line_start=node.lineno,
+                    can_auto_fix=False,
+                ),
             )
+        )
+
+    def _get_call_full_name(self, call_node: ast.Call) -> str:
+        """Helper to get dot-separated name of call function."""
+        func = call_node.func
+        parts = []
+        curr = func
+        while isinstance(curr, ast.Attribute):
+            parts.append(curr.attr)
+            curr = curr.value
+        if isinstance(curr, ast.Name):
+            parts.append(curr.id)
+        parts.reverse()
+        return ".".join(parts)
+
+    def _get_escape_call_info(self, val_node: ast.AST) -> tuple[str, bool]:
+        """
+        Extract escaping function full name and whether quote entities are handled.
+        Returns (full_name, has_quote_entities).
+        """
+        if isinstance(val_node, ast.FormattedValue):
+            return self._get_escape_call_info(val_node.value)
+        resolved = self._resolve_node(val_node)
+        if isinstance(resolved, ast.Call):
+            full_name = self._get_call_full_name(resolved).lower()
+            has_quote_entities = False
+            for kw in resolved.keywords:
+                if kw.arg == "entities":
+                    kw_dump = ast.dump(kw.value)
+                    if '"' in kw_dump or "'" in kw_dump or "quot" in kw_dump:
+                        has_quote_entities = True
+            if len(resolved.args) >= 2:
+                arg_dump = ast.dump(resolved.args[1])
+                if '"' in arg_dump or "'" in arg_dump or "quot" in arg_dump:
+                    has_quote_entities = True
+            return full_name, has_quote_entities
+        return "", False
+
+    def _is_verified_html_escaped(self, val_node: ast.AST) -> bool:
+        """
+        Check if an AST node is a verified, established HTML escape operation.
+        Arbitrary functions like clean(), sanitize(), or strip() are NOT trusted.
+        """
+        if isinstance(val_node, ast.FormattedValue):
+            return self._is_verified_html_escaped(val_node.value)
+        resolved = self._resolve_node(val_node)
+        if isinstance(resolved, ast.Call):
+            full_name = self._get_call_full_name(resolved).lower()
+            trusted_escapes = {
+                "html.escape",
+                "markupsafe.escape",
+                "django.utils.html.escape",
+                "flask.escape",
+                "xml.sax.saxutils.escape",
+                "bleach.clean",
+            }
+            if full_name in trusted_escapes:
+                return True
+            if full_name in {"escape", "escape_html"}:
+                return True
+        return False
+
+    def _is_unsafe_html_expression(self, expr_node: ast.AST) -> tuple[bool, str]:
+        """
+        Check if an expression dynamically interpolates unescaped or context-incompatible
+        variables into HTML.
+        Returns (is_unsafe, reason).
+        """
+        node = self._resolve_node(expr_node)
+
+        # 1. f-string: ast.JoinedStr
+        if isinstance(node, ast.JoinedStr):
+            accumulated_text = ""
+            for part in node.values:
+                if isinstance(part, ast.Constant) and isinstance(part.value, str):
+                    accumulated_text += part.value
+                elif isinstance(part, ast.FormattedValue):
+                    lower_context = accumulated_text.lower()
+
+                    # Check for JavaScript context: <script> ... </script>
+                    last_script_open = lower_context.rfind("<script")
+                    last_script_close = lower_context.rfind("</script")
+                    in_script = (last_script_open != -1 and (last_script_close == -1 or last_script_open > last_script_close))
+
+                    # Check for inline event handler attribute: onclick=, onerror=, onmouseover=
+                    in_event_handler = (
+                        bool(re.search(r'\bon\w+\s*=\s*\'[^\']*$', lower_context)) or
+                        bool(re.search(r'\bon\w+\s*=\s*"[^"]*$', lower_context)) or
+                        bool(re.search(r'\bon\w+\s*=\s*[^\s>]*$', lower_context))
+                    )
+
+                    # Check for javascript: URL context
+                    in_javascript_url = (
+                        bool(re.search(r'(?:href|src|action)\s*=\s*\'\s*javascript:[^\']*$', lower_context)) or
+                        bool(re.search(r'(?:href|src|action)\s*=\s*"\s*javascript:[^"]*$', lower_context)) or
+                        bool(re.search(r'(?:href|src|action)\s*=\s*javascript:[^\s>]*$', lower_context)) or
+                        lower_context.rstrip().endswith("javascript:")
+                    )
+
+                    # Check for HTML attribute context (e.g. value="...", title='...')
+                    last_tag_open = lower_context.rfind("<")
+                    last_tag_close = lower_context.rfind(">")
+                    in_tag = (last_tag_open != -1 and (last_tag_close == -1 or last_tag_open > last_tag_close))
+                    in_attribute = False
+                    if in_tag:
+                        tag_content = lower_context[last_tag_open:]
+                        in_attribute = (
+                            bool(re.search(r'=\s*\'[^\']*$', tag_content)) or
+                            bool(re.search(r'=\s*"[^"]*$', tag_content))
+                        )
+
+                    # Extract escaper function name and quote entity handling
+                    call_name, has_quote_entities = self._get_escape_call_info(part.value)
+
+                    # Context 1: Inside <script> (bleach, html.escape, xml escape are all unsafe in JS)
+                    if in_script:
+                        return True, "variable inside <script> tag (HTML escaping does not prevent XSS in JavaScript execution context)"
+
+                    # Context 2: Inside inline event handler
+                    if in_event_handler:
+                        return True, "variable inside inline event handler attribute (browser unescapes HTML entities before executing script)"
+
+                    # Context 3: Inside javascript: URL
+                    if in_javascript_url:
+                        return True, "variable inside javascript: URL context (HTML escaping does not perform URL scheme validation)"
+
+                    # Context 4: Inside quoted HTML attribute
+                    if in_attribute:
+                        if call_name == "xml.sax.saxutils.escape" and not has_quote_entities:
+                            return True, "xml.sax.saxutils.escape() in HTML attribute context does not escape quotes by default, enabling attribute breakout XSS"
+
+                    # Context 5: General HTML body
+                    is_escaped = self._is_verified_html_escaped(part.value)
+                    if not is_escaped:
+                        return True, "f-string with unescaped or unverified sanitized variables"
+
+        # 2. Binary operations: + (concatenation) or % (formatting)
+        elif isinstance(node, ast.BinOp):
+            if isinstance(node.op, ast.Add) and self._has_non_constant(node):
+                literals = self._get_binop_literals(node)
+                combined = " ".join(literals).lower()
+                if "<script" in combined or "javascript:" in combined or "on" in combined:
+                    return True, "concatenation inside JavaScript, event handler, or URL context"
+                return True, "string concatenation (+)"
+            elif isinstance(node.op, ast.Mod):
+                return True, "string modulo (%) formatting"
+
+        # 3. Call to .format(...)
+        elif isinstance(node, ast.Call) and isinstance(node.func, ast.Attribute) and node.func.attr == "format":
+            if node.args or node.keywords:
+                return True, "str.format() interpolation"
+
+        # 4. Untrusted variable or unverified function call directly passed to sink
+        elif isinstance(node, ast.Name) and node.id not in {"self", "cls", "None", "True", "False", "TEMPLATE"}:
+            if not self._is_verified_html_escaped(node):
+                return True, f"raw or unverified variable '{node.id}'"
+        elif isinstance(node, ast.Call):
+            if not self._is_verified_html_escaped(node):
+                return True, f"unverified function call '{self._get_call_full_name(node)}()'"
+
+        return False, ""
 
     def _check_xss_template_injection(self, node: ast.Call) -> None:
         """
         SAST-016 (CWE-79): Cross-Site Scripting (XSS) via Unsafe HTML / Template Rendering.
-        Detects dynamic strings or unescaped variables passed to render_template_string, Markup, or HTMLResponse.
+        Detects unescaped variable interpolation inside HTML constructors (HTMLResponse, Markup, mark_safe)
+        and template string rendering.
         """
         func = node.func
         is_xss_sink = False
         sink_name = ""
 
-        if isinstance(func, ast.Name):
-            if func.id in {"render_template_string", "Markup", "HTMLResponse", "raw_html"}:
-                is_xss_sink = True
-                sink_name = func.id
-        elif isinstance(func, ast.Attribute):
-            if func.attr in {"render_template_string", "Markup", "HTMLResponse", "raw_html"}:
-                is_xss_sink = True
-                sink_name = func.attr
+        sink_names = {
+            "render_template_string", "Markup", "mark_safe", "SafeString",
+            "HTMLResponse", "raw_html"
+        }
 
-        if not is_xss_sink or not node.args:
+        if isinstance(func, ast.Name) and func.id in sink_names:
+            is_xss_sink = True
+            sink_name = func.id
+        elif isinstance(func, ast.Attribute) and func.attr in sink_names:
+            is_xss_sink = True
+            sink_name = func.attr
+        elif isinstance(func, ast.Attribute) and func.attr == "render" and isinstance(func.value, ast.Call):
+            template_call = func.value
+            has_autoescape = False
+            for kw in template_call.keywords:
+                if kw.arg == "autoescape":
+                    if isinstance(kw.value, ast.Constant) and kw.value.value is True:
+                        has_autoescape = True
+                    elif isinstance(kw.value, ast.Call):
+                        has_autoescape = True
+            if has_autoescape:
+                return
+            is_xss_sink = True
+            sink_name = "Template.render()"
+        elif isinstance(func, ast.Name) and func.id == "Response":
+            is_html_resp = any(
+                (kw.arg in {"mimetype", "media_type", "content_type"} and
+                 isinstance(kw.value, ast.Constant) and "html" in str(kw.value.value).lower())
+                for kw in node.keywords
+            )
+            if is_html_resp:
+                is_xss_sink = True
+                sink_name = "Response(text/html)"
+
+        if not is_xss_sink:
             return
 
-        first_arg = node.args[0]
-        is_dynamic = False
-        if isinstance(first_arg, (ast.JoinedStr, ast.BinOp)):
-            is_dynamic = True
-        elif isinstance(first_arg, ast.Name) and first_arg.id not in {"self", "cls", "TEMPLATE"}:
-            is_dynamic = True
-        elif isinstance(first_arg, ast.Call) and isinstance(first_arg.func, ast.Attribute):
-            if first_arg.func.attr == "format":
-                is_dynamic = True
+        target_arg: Optional[ast.AST] = None
+        if node.args:
+            target_arg = node.args[0]
+        else:
+            for kw in node.keywords:
+                if kw.arg in {"content", "html", "template", "body"}:
+                    target_arg = kw.value
+                    break
 
-        if is_dynamic:
-            snippet = self._get_snippet(node)
-            if "escape" in snippet:
-                return
+        if not target_arg and sink_name == "Template.render()" and node.keywords:
+            target_arg = node.keywords[0].value
 
-            self.findings.append(
-                Finding(
-                    rule_id="SAST-016",
-                    title=f"Cross-Site Scripting (XSS) via Unsafe HTML / Template Rendering ({sink_name})",
-                    description=(
-                        f"Direct rendering of dynamic string into {sink_name} without HTML escaping "
-                        "allows attackers to inject malicious script tags and steal session cookies or credentials."
-                    ),
-                    severity=Severity.HIGH,
-                    confidence=Confidence.HIGH,
-                    category=Category.SAST,
-                    location=Location(
-                        file_path=self.file_path_str,
-                        line_start=node.lineno,
-                        snippet=snippet,
-                    ),
-                    cwe="CWE-79",
-                    remediation=RemediationRecipe(
-                        recipe_id="RECIPE-ESCAPE-HTML",
-                        title="Sanitize with html.escape() or use static templates",
-                        description="Escape user variables with html.escape() or load static template files with Jinja2 auto-escaping enabled.",
-                        target_line_start=node.lineno,
-                        can_auto_fix=False,
-                    ),
-                )
+        if not target_arg:
+            return
+
+        is_unsafe, reason = self._is_unsafe_html_expression(target_arg)
+        if not is_unsafe:
+            return
+
+        snippet = self._get_snippet(node)
+        self.findings.append(
+            Finding(
+                rule_id="SAST-016",
+                title=f"Cross-Site Scripting (XSS) via Unsafe HTML / Template Rendering ({sink_name})",
+                description=(
+                    f"Rendering of dynamic HTML into {sink_name} via {reason} without HTML escaping "
+                    "allows attackers to inject malicious JavaScript and execute client-side scripts."
+                ),
+                severity=Severity.HIGH,
+                confidence=Confidence.HIGH,
+                category=Category.SAST,
+                location=Location(
+                    file_path=self.file_path_str,
+                    line_start=node.lineno,
+                    snippet=snippet,
+                ),
+                cwe="CWE-79",
+                remediation=RemediationRecipe(
+                    recipe_id="RECIPE-ESCAPE-HTML",
+                    title="Sanitize with html.escape() or use static templates",
+                    description="Escape user variables with html.escape() or load static template files with Jinja2 auto-escaping enabled.",
+                    target_line_start=node.lineno,
+                    can_auto_fix=False,
+                ),
             )
+        )

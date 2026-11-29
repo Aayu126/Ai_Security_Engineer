@@ -236,18 +236,18 @@ def test_kav_sec_14_advisory_db_metadata_transparency():
 
 def test_unsupported_manifest_reporting(tmp_path: Path):
     """Verify SCAScanner reports unsupported manifest formats with Severity.INFO."""
-    poetry_file = tmp_path / "poetry.lock"
-    poetry_file.write_text("[[package]]\nname = 'requests'\nversion = '2.28.0'\n", encoding="utf-8")
+    cargo_file = tmp_path / "Cargo.lock"
+    cargo_file.write_text("[[package]]\nname = 'rand'\nversion = '0.8.5'\n", encoding="utf-8")
 
     scanner = SCAScanner()
-    findings = scanner.scan_file(poetry_file, tmp_path)
+    findings = scanner.scan_file(cargo_file, tmp_path)
 
     assert len(findings) == 1
     f = findings[0]
     assert f.rule_id == "SCA-UNSUPPORTED-MANIFEST"
     assert f.severity == Severity.INFO
-    assert "Poetry" in f.description
-    assert "poetry.lock" in f.title
+    assert "Cargo" in f.description
+    assert "Cargo.lock" in f.title
 
 
 def test_multiline_private_key_redaction():
