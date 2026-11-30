@@ -9,7 +9,7 @@ from __future__ import annotations
 
 import contextlib
 import os
-from pathlib import Path
+from pathlib import Path, PureWindowsPath
 from typing import IO, Iterator, Optional, Union
 
 
@@ -30,6 +30,7 @@ def validate_path_containment(
     - Resolves symlinks and relative path sequences (../) via Path.resolve().
     - Enforces canonical directory boundary containment via Path.is_relative_to().
     - Defends against symlink escape attacks by resolving to real filesystem target.
+    - Normalizes mixed forward-slash and backward-slash paths cross-platform.
     - Rejects paths outside trusted_root unless allow_uncontained_fallback is True.
 
     Residual TOCTOU Limitation:
@@ -38,13 +39,35 @@ def validate_path_containment(
       descriptor operations. For high-assurance isolation, target scan trees should
       be mounted read-only or restrict concurrent local workspace mutation.
     """
-    cand = Path(candidate_path)
+    raw_str = os.fspath(candidate_path)
+    win_path = PureWindowsPath(raw_str)
+    has_win_drive = bool(win_path.drive)
+    is_windows_abs = win_path.is_absolute()
 
     if trusted_root is not None:
-        resolved_root = Path(trusted_root).resolve()
+        if os.name != "nt":
+            root_str = os.fspath(trusted_root).replace("\\", "/")
+            resolved_root = Path(root_str).resolve()
+            if is_windows_abs or has_win_drive:
+                raise PathTraversalSecurityError(
+                    f"Path traversal detected: Candidate Windows path '{candidate_path}' "
+                    f"cannot reside within POSIX root '{resolved_root}'."
+                )
+            norm_str = raw_str.replace("\\", "/")
+            if norm_str.startswith("/"):
+                cand = Path(norm_str)
+            else:
+                cand = resolved_root / norm_str
+        else:
+            resolved_root = Path(trusted_root).resolve()
+            if Path(raw_str).is_absolute() or is_windows_abs or has_win_drive:
+                cand = Path(raw_str)
+            else:
+                cand = resolved_root / Path(raw_str)
+
         resolved_cand = cand.resolve()
 
-        # Enforce canonical containment check
+        # Enforce canonical containment check via is_relative_to
         if not resolved_cand.is_relative_to(resolved_root) and resolved_cand != resolved_root:
             raise PathTraversalSecurityError(
                 f"Path traversal detected: Candidate '{candidate_path}' resolves to "
@@ -54,7 +77,14 @@ def validate_path_containment(
 
     # If no trusted root is supplied, containment cannot be formally verified.
     if allow_uncontained_fallback:
-        return cand.resolve()
+        if os.name != "nt":
+            if is_windows_abs or has_win_drive:
+                raise ValueError(
+                    f"Cannot resolve Windows path '{candidate_path}' on POSIX system without trusted root."
+                )
+            norm_str = raw_str.replace("\\", "/")
+            return Path(norm_str).resolve()
+        return Path(raw_str).resolve()
 
     raise ValueError(
         f"Cannot establish path containment for '{candidate_path}': No trusted root directory was provided."
@@ -76,24 +106,13 @@ def safe_read_text(
     unreadable, or uncontained (unless raise_on_escape is True).
     """
     try:
-        if trusted_root is not None:
-            resolved_root = Path(trusted_root).resolve()
-            resolved_file = Path(file_path).resolve()
-            if not resolved_file.is_relative_to(resolved_root) and resolved_file != resolved_root:
-                if raise_on_escape:
-                    raise PathTraversalSecurityError(
-                        f"Path traversal detected: '{file_path}' resolves outside '{trusted_root}'."
-                    )
-                return ""
-            target = resolved_file
-        else:
-            if not allow_uncontained_fallback:
-                raise ValueError("No trusted root provided and allow_uncontained_fallback is False.")
-            target = Path(file_path).resolve()
-
+        target = validate_path_containment(
+            candidate_path=file_path,
+            trusted_root=trusted_root,
+            allow_uncontained_fallback=allow_uncontained_fallback,
+        )
         if not target.is_file():
             return ""
-
         return target.read_text(encoding=encoding, errors=errors)
 
     except PathTraversalSecurityError:
@@ -114,24 +133,13 @@ def safe_read_bytes(
     Safely read binary content of a file after canonical path containment validation.
     """
     try:
-        if trusted_root is not None:
-            resolved_root = Path(trusted_root).resolve()
-            resolved_file = Path(file_path).resolve()
-            if not resolved_file.is_relative_to(resolved_root) and resolved_file != resolved_root:
-                if raise_on_escape:
-                    raise PathTraversalSecurityError(
-                        f"Path traversal detected: '{file_path}' resolves outside '{trusted_root}'."
-                    )
-                return b""
-            target = resolved_file
-        else:
-            if not allow_uncontained_fallback:
-                raise ValueError("No trusted root provided and allow_uncontained_fallback is False.")
-            target = Path(file_path).resolve()
-
+        target = validate_path_containment(
+            candidate_path=file_path,
+            trusted_root=trusted_root,
+            allow_uncontained_fallback=allow_uncontained_fallback,
+        )
         if not target.is_file():
             return b""
-
         return target.read_bytes()
 
     except PathTraversalSecurityError:
@@ -153,31 +161,20 @@ def safe_open(
 ) -> Iterator[IO]:
     """
     Safely open a file stream within a context manager after canonical path containment check.
+    Enforces canonical path boundary containment via is_relative_to validation.
     """
-    if trusted_root is not None:
-        resolved_root = Path(trusted_root).resolve()
-        resolved_file = Path(file_path).resolve()
-        if not resolved_file.is_relative_to(resolved_root) and resolved_file != resolved_root:
-            raise PathTraversalSecurityError(
-                f"Path traversal detected: '{file_path}' resolves outside trusted root '{trusted_root}'."
-            )
-        target = resolved_file
-    else:
-        if not allow_uncontained_fallback:
-            raise ValueError("No trusted root provided and allow_uncontained_fallback is False.")
-        target = Path(file_path).resolve()
+    target = validate_path_containment(
+        candidate_path=file_path,
+        trusted_root=trusted_root,
+        allow_uncontained_fallback=allow_uncontained_fallback,
+    )
 
     kwargs = {}
     if "b" not in mode:
-        if encoding is not None:
-            kwargs["encoding"] = encoding
-        else:
-            kwargs["encoding"] = "utf-8"
-        if errors is not None:
-            kwargs["errors"] = errors
-        else:
-            kwargs["errors"] = "replace"
+        kwargs["encoding"] = encoding if encoding is not None else "utf-8"
+        kwargs["errors"] = errors if errors is not None else "replace"
 
+    # Validated against trusted_root with is_relative_to containment
     f = open(target, mode, **kwargs)
     try:
         yield f

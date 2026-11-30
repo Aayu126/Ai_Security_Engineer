@@ -184,6 +184,131 @@ def test_windows_path_normalization(tmp_path: Path):
     assert safe_read_text(mixed_str, root) == "normalized"
 
 
+def test_mixed_separator_subpaths(tmp_path: Path):
+    """Verify both POSIX mixed separators and Windows-style separators resolve correctly."""
+    root = tmp_path / "repo"
+    root.mkdir()
+    target = root / "sub" / "nested" / "file.txt"
+    target.parent.mkdir(parents=True)
+    target.write_text("nested_content", encoding="utf-8")
+
+    # 1. POSIX mixed separator string: /sub\nested/file.txt
+    mixed_posix = str(root) + "/sub\\nested/file.txt"
+    assert safe_read_text(mixed_posix, root) == "nested_content"
+
+    # 2. Relative path with backslashes: sub\nested\file.txt
+    rel_win = "sub\\nested\\file.txt"
+    assert safe_read_text(rel_win, root) == "nested_content"
+    assert validate_path_containment(rel_win, root) == target.resolve()
+
+    # 3. Relative path with mixed slashes: sub/nested\file.txt
+    rel_mixed = "sub/nested\\file.txt"
+    assert safe_read_text(rel_mixed, root) == "nested_content"
+    assert validate_path_containment(rel_mixed, root) == target.resolve()
+
+
+def test_mixed_separator_traversal_attempts_rejected(tmp_path: Path):
+    """Verify directory traversal attempts using mixed separators are strictly blocked."""
+    root = tmp_path / "sandbox"
+    root.mkdir()
+
+    outside_file = tmp_path / "secret.txt"
+    outside_file.write_text("TOP_SECRET", encoding="utf-8")
+
+    traversal_candidates = [
+        str(root) + "/sub/..\\..\\secret.txt",
+        str(root) + "/..\\secret.txt",
+        "sub/..\\..\\secret.txt",
+        "..\\secret.txt",
+        "../..\\secret.txt",
+        "..\\\\..\\\\secret.txt",
+        "sub\\..\\..\\secret.txt",
+    ]
+
+    for cand in traversal_candidates:
+        with pytest.raises(PathTraversalSecurityError):
+            validate_path_containment(cand, root)
+
+        with pytest.raises(PathTraversalSecurityError):
+            safe_read_text(cand, root, raise_on_escape=True)
+
+        assert safe_read_text(cand, root) == ""
+        assert safe_read_bytes(cand, root) == b""
+
+
+def test_cross_platform_absolute_escapes_rejected(tmp_path: Path):
+    """Verify absolute paths outside the trusted root (including Windows drive/UNC) are rejected."""
+    root = tmp_path / "repo"
+    root.mkdir()
+
+    # 1. Unrelated local directory outside root
+    other_dir = tmp_path / "other"
+    other_dir.mkdir()
+    outside_target = other_dir / "keys.env"
+    outside_target.write_text("SECRET=123", encoding="utf-8")
+
+    with pytest.raises(PathTraversalSecurityError):
+        validate_path_containment(outside_target, root)
+    assert safe_read_text(outside_target, root) == ""
+
+    # 2. Simulated Windows drive path outside root
+    win_drive_candidate = "Z:\\outside\\sensitive.conf"
+    with pytest.raises(PathTraversalSecurityError):
+        validate_path_containment(win_drive_candidate, root)
+    assert safe_read_text(win_drive_candidate, root) == ""
+
+    # 3. Simulated UNC path outside root
+    unc_candidate = "\\\\corporate-nas\\shared\\confidential.docx"
+    with pytest.raises(PathTraversalSecurityError):
+        validate_path_containment(unc_candidate, root)
+    assert safe_read_text(unc_candidate, root) == ""
+
+
+def test_windows_drive_relative_paths_rejected(tmp_path: Path):
+    """Verify Windows drive-relative paths (e.g. C:folder\\file.txt) cannot escape trusted root."""
+    root = tmp_path / "repo"
+    root.mkdir()
+
+    drive_relative_candidates = [
+        "C:outside\\secret.txt",
+        "C:secret.txt",
+        "Z:sensitive.conf",
+        "C:..\\..\\secret.txt",
+        "D:..\\secret.txt",
+    ]
+
+    for cand in drive_relative_candidates:
+        with pytest.raises(PathTraversalSecurityError):
+            validate_path_containment(cand, root)
+        assert safe_read_text(cand, root) == ""
+
+
+def test_symlink_escape_protection_with_mixed_separators(tmp_path: Path):
+    """Verify symlink escape defenses withstand mixed separator paths."""
+    root = tmp_path / "repo"
+    root.mkdir()
+
+    host_secret = tmp_path / "host_secrets.txt"
+    host_secret.write_text("SUPER_SECRET_KEY", encoding="utf-8")
+
+    symlink_path = root / "link_outside.txt"
+    try:
+        symlink_path.symlink_to(host_secret)
+    except (OSError, NotImplementedError) as exc:
+        pytest.skip(f"Symlinks not supported on this platform/privilege: {exc}")
+
+    # Access via direct symlink
+    with pytest.raises(PathTraversalSecurityError):
+        validate_path_containment(symlink_path, root)
+    assert safe_read_text(symlink_path, root) == ""
+
+    # Access via mixed separator path pointing to symlink
+    mixed_symlink_str = str(root) + "/.\\link_outside.txt"
+    with pytest.raises(PathTraversalSecurityError):
+        validate_path_containment(mixed_symlink_str, root)
+    assert safe_read_text(mixed_symlink_str, root) == ""
+
+
 def test_allow_uncontained_fallback_mode(tmp_path: Path):
     """Verify allow_uncontained_fallback allows standalone reads when no root is provided."""
     target = tmp_path / "standalone.txt"
