@@ -14,6 +14,7 @@ import xml.etree.ElementTree as ET
 from ai_security_engineer.config import AISecurityEngineerConfig
 from ai_security_engineer.core.engine import RuleDefinition
 from ai_security_engineer.core.models import Category, Confidence, Finding, Location, Severity
+from ai_security_engineer.filesystem.secure_file import safe_open, safe_read_text
 from ai_security_engineer.scanners.base import BaseScanner
 
 # Dangerous Android permissions that require runtime authorization and present security/privacy risks
@@ -136,28 +137,28 @@ class MobileScanner(BaseScanner):
 
         # 1. AndroidManifest.xml inspection (MOB-001, MOB-002)
         if file_name_lower == "androidmanifest.xml":
-            findings.extend(self._scan_android_manifest(file_path, rel_path_str))
+            findings.extend(self._scan_android_manifest(file_path, rel_path_str, target_root=target_root))
 
         # 2. Android Network Security Config (MOB-001)
         elif file_name_lower in {"network_security_config.xml", "network-security-config.xml"} or (
             "network_security_config" in file_name_lower and file_name_lower.endswith(".xml")
         ):
-            findings.extend(self._scan_android_network_security_config(file_path, rel_path_str))
+            findings.extend(self._scan_android_network_security_config(file_path, rel_path_str, target_root=target_root))
 
         # 3. iOS Info.plist inspection (MOB-003)
         elif file_name_lower == "info.plist" or file_name_lower.endswith(".plist"):
-            findings.extend(self._scan_ios_plist(file_path, rel_path_str))
+            findings.extend(self._scan_ios_plist(file_path, rel_path_str, target_root=target_root))
 
         # 4. Mobile WebView security in code files (MOB-004)
         if file_path.suffix.lower() in {".py", ".js", ".jsx", ".ts", ".tsx", ".java", ".kt", ".swift", ".m", ".mm"}:
-            findings.extend(self._scan_webview_security(file_path, rel_path_str))
+            findings.extend(self._scan_webview_security(file_path, rel_path_str, target_root=target_root))
 
         return findings
 
-    def _scan_android_manifest(self, file_path: Path, rel_path_str: str) -> List[Finding]:
+    def _scan_android_manifest(self, file_path: Path, rel_path_str: str, target_root: Optional[Path] = None) -> List[Finding]:
         findings: List[Finding] = []
         try:
-            content = file_path.read_text(encoding="utf-8", errors="replace")
+            content = safe_read_text(file_path, trusted_root=target_root)
             lines = content.splitlines()
 
             # Parse XML safely
@@ -489,11 +490,11 @@ class MobileScanner(BaseScanner):
 
         return findings
 
-    def _scan_android_network_security_config(self, file_path: Path, rel_path_str: str) -> List[Finding]:
+    def _scan_android_network_security_config(self, file_path: Path, rel_path_str: str, target_root: Optional[Path] = None) -> List[Finding]:
         """Scan Android res/xml/network_security_config.xml for cleartext traffic and user certificates."""
         findings: List[Finding] = []
         try:
-            content = file_path.read_text(encoding="utf-8", errors="replace")
+            content = safe_read_text(file_path, trusted_root=target_root)
             lines = content.splitlines()
 
             # 1. Cleartext traffic enabled in network security config
@@ -537,10 +538,10 @@ class MobileScanner(BaseScanner):
 
         return findings
 
-    def _scan_ios_plist(self, file_path: Path, rel_path_str: str) -> List[Finding]:
+    def _scan_ios_plist(self, file_path: Path, rel_path_str: str, target_root: Optional[Path] = None) -> List[Finding]:
         findings: List[Finding] = []
         try:
-            content = file_path.read_text(encoding="utf-8", errors="replace")
+            content = safe_read_text(file_path, trusted_root=target_root)
             lines = content.splitlines()
 
             # Attempt structured plist parsing via plistlib
@@ -549,7 +550,7 @@ class MobileScanner(BaseScanner):
                 plist_data = plistlib.loads(content.encode("utf-8"))
             except Exception:
                 try:
-                    with open(file_path, "rb") as fp:
+                    with safe_open(file_path, "rb", trusted_root=target_root) as fp:
                         plist_data = plistlib.load(fp)
                 except Exception:
                     plist_data = None
@@ -794,10 +795,10 @@ class MobileScanner(BaseScanner):
 
         return findings
 
-    def _scan_webview_security(self, file_path: Path, rel_path_str: str) -> List[Finding]:
+    def _scan_webview_security(self, file_path: Path, rel_path_str: str, target_root: Optional[Path] = None) -> List[Finding]:
         findings: List[Finding] = []
         try:
-            content = file_path.read_text(encoding="utf-8", errors="replace")
+            content = safe_read_text(file_path, trusted_root=target_root)
             lines = content.splitlines()
 
             has_ssl_error_context = bool(
@@ -851,7 +852,7 @@ class MobileScanner(BaseScanner):
                 (
                     re.compile(r"\b(?:WebView\.)?setWebContentsDebuggingEnabled\b\s*\(\s*true\s*\)", re.IGNORECASE),
                     "WebView Remote Content Debugging Enabled in Production",
-                    "Enabling setWebContentsDebuggingEnabled(true) allows external attackers to attach Chrome DevTools to the WebView and execute arbitrary JavaScript or extract cookies and session storage.",
+                    "Enabling WebView remote debugging (setWebContentsDebuggingEnabled set to true) allows external attackers to attach Chrome DevTools to the WebView and execute arbitrary JavaScript or extract cookies and session storage.",
                     Severity.HIGH,
                     "CWE-215",
                 ),
@@ -887,7 +888,7 @@ class MobileScanner(BaseScanner):
                             rule_id="MOB-004",
                             title="Insecure SSL/TLS Certificate Validation Bypass in WebView (handler.proceed)",
                             description=(
-                                "Calling handler.proceed() in onReceivedSslError ignores all SSL/TLS certificate validation errors, "
+                                "Calling proceed() on the SslErrorHandler inside onReceivedSslError ignores all SSL/TLS certificate validation errors, "
                                 "exposing all HTTPS communications to Man-in-the-Middle (MITM) attacks."
                             ),
                             severity=Severity.CRITICAL,

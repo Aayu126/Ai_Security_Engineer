@@ -16,6 +16,8 @@ from typing import Any, Dict, List, Optional, Set, Tuple
 import tomllib
 import yaml
 
+from ai_security_engineer.filesystem.secure_file import safe_open, safe_read_text
+
 
 @dataclass
 class ParsedDependency:
@@ -115,6 +117,7 @@ class LockfileParser:
         file_path: Path,
         rel_path_str: str,
         visited_paths: Optional[Set[Path]] = None,
+        target_root: Optional[Path] = None,
     ) -> List[ParsedDependency]:
         """Parse pip requirements.txt and its variants, safely traversing local relative includes."""
         if visited_paths is None:
@@ -123,7 +126,7 @@ class LockfileParser:
 
         deps: List[ParsedDependency] = []
         try:
-            with open(file_path, "r", encoding="utf-8", errors="replace") as f:
+            with safe_open(file_path, "r", trusted_root=target_root, encoding="utf-8", errors="replace") as f:
                 for line_idx, line in enumerate(f, start=1):
                     clean = line.strip()
                     if not clean or clean.startswith("#"):
@@ -136,8 +139,15 @@ class LockfileParser:
                             inc_filename = parts[1].strip()
                             inc_path = (file_path.parent / inc_filename).resolve()
                             if inc_path.exists() and inc_path.is_file() and inc_path not in visited_paths:
-                                inc_rel = str(inc_path.relative_to(file_path.parent)).replace("\\", "/")
-                                deps.extend(cls.parse_requirements_txt(inc_path, inc_rel, visited_paths))
+                                if target_root is not None:
+                                    root_canon = target_root.resolve()
+                                    if not inc_path.is_relative_to(root_canon) and inc_path != root_canon:
+                                        continue
+                                try:
+                                    inc_rel = str(inc_path.relative_to(file_path.parent)).replace("\\", "/")
+                                except ValueError:
+                                    inc_rel = str(inc_path).replace("\\", "/")
+                                deps.extend(cls.parse_requirements_txt(inc_path, inc_rel, visited_paths, target_root=target_root))
                         continue
 
                     if clean.startswith(("-", "--")):
@@ -202,11 +212,11 @@ class LockfileParser:
         return deps
 
     @classmethod
-    def parse_pyproject_toml(cls, file_path: Path, rel_path_str: str) -> List[ParsedDependency]:
+    def parse_pyproject_toml(cls, file_path: Path, rel_path_str: str, target_root: Optional[Path] = None) -> List[ParsedDependency]:
         """Parse PEP 621 and Poetry dependencies from pyproject.toml."""
         deps: List[ParsedDependency] = []
         try:
-            content = file_path.read_text(encoding="utf-8", errors="replace")
+            content = safe_read_text(file_path, trusted_root=target_root)
             if not content.strip():
                 return deps
             lines = content.splitlines()
@@ -319,11 +329,11 @@ class LockfileParser:
         return deps
 
     @classmethod
-    def parse_pipfile(cls, file_path: Path, rel_path_str: str) -> List[ParsedDependency]:
+    def parse_pipfile(cls, file_path: Path, rel_path_str: str, target_root: Optional[Path] = None) -> List[ParsedDependency]:
         """Parse Pipfile dependencies."""
         deps: List[ParsedDependency] = []
         try:
-            content = file_path.read_text(encoding="utf-8", errors="replace")
+            content = safe_read_text(file_path, trusted_root=target_root)
             if not content.strip():
                 return deps
             lines = content.splitlines()
@@ -361,11 +371,11 @@ class LockfileParser:
         return deps
 
     @classmethod
-    def parse_pipfile_lock(cls, file_path: Path, rel_path_str: str) -> List[ParsedDependency]:
+    def parse_pipfile_lock(cls, file_path: Path, rel_path_str: str, target_root: Optional[Path] = None) -> List[ParsedDependency]:
         """Parse Pipfile.lock pinned dependencies."""
         deps: List[ParsedDependency] = []
         try:
-            content = file_path.read_text(encoding="utf-8", errors="replace")
+            content = safe_read_text(file_path, trusted_root=target_root)
             if not content.strip():
                 return deps
             lines = content.splitlines()
@@ -400,11 +410,11 @@ class LockfileParser:
         return deps
 
     @classmethod
-    def parse_poetry_lock(cls, file_path: Path, rel_path_str: str) -> List[ParsedDependency]:
+    def parse_poetry_lock(cls, file_path: Path, rel_path_str: str, target_root: Optional[Path] = None) -> List[ParsedDependency]:
         """Parse poetry.lock locked packages."""
         deps: List[ParsedDependency] = []
         try:
-            content = file_path.read_text(encoding="utf-8", errors="replace")
+            content = safe_read_text(file_path, trusted_root=target_root)
             if not content.strip():
                 return deps
             lines = content.splitlines()
@@ -437,11 +447,11 @@ class LockfileParser:
         return deps
 
     @classmethod
-    def parse_package_json(cls, file_path: Path, rel_path_str: str) -> List[ParsedDependency]:
+    def parse_package_json(cls, file_path: Path, rel_path_str: str, target_root: Optional[Path] = None) -> List[ParsedDependency]:
         """Parse Node.js package.json direct dependencies."""
         deps: List[ParsedDependency] = []
         try:
-            content = file_path.read_text(encoding="utf-8", errors="replace")
+            content = safe_read_text(file_path, trusted_root=target_root)
             if not content.strip():
                 return deps
             lines = content.splitlines()
@@ -474,11 +484,11 @@ class LockfileParser:
         return deps
 
     @classmethod
-    def parse_package_lock_json(cls, file_path: Path, rel_path_str: str) -> List[ParsedDependency]:
+    def parse_package_lock_json(cls, file_path: Path, rel_path_str: str, target_root: Optional[Path] = None) -> List[ParsedDependency]:
         """Parse npm package-lock.json (v1, v2, v3)."""
         deps: List[ParsedDependency] = []
         try:
-            content = file_path.read_text(encoding="utf-8", errors="replace")
+            content = safe_read_text(file_path, trusted_root=target_root)
             if not content.strip():
                 return deps
             lines = content.splitlines()
@@ -538,11 +548,11 @@ class LockfileParser:
         return deps
 
     @classmethod
-    def parse_yarn_lock(cls, file_path: Path, rel_path_str: str) -> List[ParsedDependency]:
+    def parse_yarn_lock(cls, file_path: Path, rel_path_str: str, target_root: Optional[Path] = None) -> List[ParsedDependency]:
         """Parse Yarn lockfile (v1 text format or v2+ YAML format)."""
         deps: List[ParsedDependency] = []
         try:
-            content = file_path.read_text(encoding="utf-8", errors="replace")
+            content = safe_read_text(file_path, trusted_root=target_root)
             if not content.strip():
                 return deps
             lines = content.splitlines()
@@ -611,11 +621,11 @@ class LockfileParser:
         return deps
 
     @classmethod
-    def parse_pnpm_lock_yaml(cls, file_path: Path, rel_path_str: str) -> List[ParsedDependency]:
+    def parse_pnpm_lock_yaml(cls, file_path: Path, rel_path_str: str, target_root: Optional[Path] = None) -> List[ParsedDependency]:
         """Parse pnpm lockfile (pnpm-lock.yaml)."""
         deps: List[ParsedDependency] = []
         try:
-            content = file_path.read_text(encoding="utf-8", errors="replace")
+            content = safe_read_text(file_path, trusted_root=target_root)
             if not content.strip():
                 return deps
             lines = content.splitlines()

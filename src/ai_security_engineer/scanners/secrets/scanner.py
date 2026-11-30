@@ -10,6 +10,7 @@ from typing import List, Optional
 from ai_security_engineer.config import AISecurityEngineerConfig
 from ai_security_engineer.core.engine import RuleDefinition
 from ai_security_engineer.core.models import Category, Finding, Location
+from ai_security_engineer.filesystem.secure_file import safe_open
 from ai_security_engineer.scanners.base import BaseScanner
 from ai_security_engineer.scanners.secrets.entropy import calculate_shannon_entropy
 from ai_security_engineer.scanners.secrets.masker import mask_secret
@@ -104,7 +105,7 @@ class SecretsScanner(BaseScanner):
             rel_path = file_path
 
         try:
-            with open(file_path, "r", encoding="utf-8", errors="replace") as f:
+            with safe_open(file_path, "r", trusted_root=target_root, encoding="utf-8", errors="replace") as f:
                 lines = f.readlines()
         except (OSError, PermissionError):
             return findings

@@ -3,7 +3,7 @@ Binary file detection and file size guardrails.
 """
 
 from pathlib import Path
-from typing import Set
+from typing import Optional, Set
 
 # Common binary file extensions to bypass reading entirely
 KNOWN_BINARY_EXTENSIONS: Set[str] = {
@@ -20,7 +20,7 @@ KNOWN_BINARY_EXTENSIONS: Set[str] = {
 DEFAULT_MAX_FILE_SIZE_BYTES = 5 * 1024 * 1024  # 5 MB
 
 
-def is_binary_file(path: Path, sample_size: int = 8192) -> bool:
+def is_binary_file(path: Path, sample_size: int = 8192, trusted_root: Optional[Path] = None) -> bool:
     """
     Determine if a file is binary using extension lookup and content sniffing.
 
@@ -28,13 +28,19 @@ def is_binary_file(path: Path, sample_size: int = 8192) -> bool:
     - Never reads more than sample_size bytes into memory.
     - Prevents OOM crashes when scanning large unknown files.
     - Catches null bytes and high concentrations of non-ASCII control characters.
+    - Validates path containment against trusted_root if provided.
     """
     # 1. Quick extension check
     if path.suffix.lower() in KNOWN_BINARY_EXTENSIONS:
         return True
 
     try:
-        with open(path, "rb") as f:
+        resolved_path = path.resolve()
+        if trusted_root is not None:
+            resolved_root = trusted_root.resolve()
+            if not resolved_path.is_relative_to(resolved_root) and resolved_path != resolved_root:
+                return True
+        with open(resolved_path, "rb") as f:
             chunk = f.read(sample_size)
     except (OSError, PermissionError):
         # Fail safe: if unreadable, treat as non-text to avoid scanner crashes

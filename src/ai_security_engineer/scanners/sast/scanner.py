@@ -11,6 +11,7 @@ from typing import List, Optional
 from ai_security_engineer.config import AISecurityEngineerConfig
 from ai_security_engineer.core.engine import RuleDefinition
 from ai_security_engineer.core.models import Category, Confidence, Finding, Location, Severity
+from ai_security_engineer.filesystem.secure_file import safe_read_text
 from ai_security_engineer.scanners.base import BaseScanner
 from ai_security_engineer.scanners.sast.generic_rules import GENERIC_RULES
 from ai_security_engineer.scanners.sast.python_ast import PythonASTSecurityVisitor
@@ -222,7 +223,7 @@ class SASTScanner(BaseScanner):
         # 1. Python AST Scan
         if file_path.suffix.lower() == ".py":
             try:
-                source_code = file_path.read_text(encoding="utf-8", errors="replace")
+                source_code = safe_read_text(file_path, trusted_root=target_root)
                 source_lines = source_code.splitlines()
                 tree = ast.parse(source_code, filename=str(file_path))
                 visitor = PythonASTSecurityVisitor(file_path_str=rel_path_str, source_lines=source_lines)
@@ -237,7 +238,7 @@ class SASTScanner(BaseScanner):
         # 2. Dockerfile inspection
         if file_path.name.lower() == "dockerfile":
             try:
-                content = file_path.read_text(encoding="utf-8", errors="replace")
+                content = safe_read_text(file_path, trusted_root=target_root)
                 lines = content.splitlines()
                 has_user = any(line.strip().upper().startswith("USER ") for line in lines)
                 if not has_user and lines:
@@ -265,7 +266,7 @@ class SASTScanner(BaseScanner):
             }
             if file_path.suffix.lower() in scannable_suffixes:
                 try:
-                    content = file_path.read_text(encoding="utf-8", errors="replace")
+                    content = safe_read_text(file_path, trusted_root=target_root)
                     lines = content.splitlines()
 
                     # Line-by-line inspection
@@ -308,7 +309,7 @@ class SASTScanner(BaseScanner):
                                     location=Location(
                                         file_path=rel_path_str,
                                         line_start=1,
-                                        snippet="allow_origins=['*'] with allow_credentials=True",
+                                        snippet="CORS wildcard configuration paired with allow_credentials=True",
                                     ),
                                     cwe=cors_rule["cwe"],
                                 )

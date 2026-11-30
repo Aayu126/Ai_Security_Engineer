@@ -64,10 +64,14 @@ class ConfigLoader:
             config.repo_config_detected = True
 
         if config_path and config_path.is_file():
-            target_file = config_path
+            target_file = config_path.resolve()
             is_trusted = True
         elif allow_repo_config and scan_root and (scan_root / DEFAULT_CONFIG_FILENAME).is_file():
-            target_file = scan_root / DEFAULT_CONFIG_FILENAME
+            candidate = (scan_root / DEFAULT_CONFIG_FILENAME).resolve()
+            root_canon = scan_root.resolve()
+            if not candidate.is_relative_to(root_canon) and candidate != root_canon:
+                return config
+            target_file = candidate
             is_trusted = False
             config.repo_config_loaded = True
 
@@ -75,7 +79,12 @@ class ConfigLoader:
             return config
 
         try:
-            with open(target_file, "r", encoding="utf-8") as f:
+            target_canon = target_file.resolve()
+            if not is_trusted and scan_root:
+                root_canon = scan_root.resolve()
+                if not target_canon.is_relative_to(root_canon) and target_canon != root_canon:
+                    return config
+            with open(target_canon, "r", encoding="utf-8") as f:
                 # SAFE LOAD ONLY: Never use yaml.load
                 data = yaml.safe_load(f)
 

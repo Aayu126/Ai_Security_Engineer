@@ -108,23 +108,23 @@ class SCAScanner(BaseScanner):
         parsed_deps: List[ParsedDependency] = []
         try:
             if name == "requirements.txt" or (name.endswith(".txt") and "requirement" in name):
-                parsed_deps = LockfileParser.parse_requirements_txt(file_path, rel_path_str)
+                parsed_deps = LockfileParser.parse_requirements_txt(file_path, rel_path_str, target_root=target_root)
             elif name == "pyproject.toml":
-                parsed_deps = LockfileParser.parse_pyproject_toml(file_path, rel_path_str)
+                parsed_deps = LockfileParser.parse_pyproject_toml(file_path, rel_path_str, target_root=target_root)
             elif name == "pipfile":
-                parsed_deps = LockfileParser.parse_pipfile(file_path, rel_path_str)
+                parsed_deps = LockfileParser.parse_pipfile(file_path, rel_path_str, target_root=target_root)
             elif name == "pipfile.lock":
-                parsed_deps = LockfileParser.parse_pipfile_lock(file_path, rel_path_str)
+                parsed_deps = LockfileParser.parse_pipfile_lock(file_path, rel_path_str, target_root=target_root)
             elif name == "poetry.lock":
-                parsed_deps = LockfileParser.parse_poetry_lock(file_path, rel_path_str)
+                parsed_deps = LockfileParser.parse_poetry_lock(file_path, rel_path_str, target_root=target_root)
             elif name == "package.json":
-                parsed_deps = LockfileParser.parse_package_json(file_path, rel_path_str)
+                parsed_deps = LockfileParser.parse_package_json(file_path, rel_path_str, target_root=target_root)
             elif name == "package-lock.json":
-                parsed_deps = LockfileParser.parse_package_lock_json(file_path, rel_path_str)
+                parsed_deps = LockfileParser.parse_package_lock_json(file_path, rel_path_str, target_root=target_root)
             elif name == "yarn.lock":
-                parsed_deps = LockfileParser.parse_yarn_lock(file_path, rel_path_str)
+                parsed_deps = LockfileParser.parse_yarn_lock(file_path, rel_path_str, target_root=target_root)
             elif name == "pnpm-lock.yaml":
-                parsed_deps = LockfileParser.parse_pnpm_lock_yaml(file_path, rel_path_str)
+                parsed_deps = LockfileParser.parse_pnpm_lock_yaml(file_path, rel_path_str, target_root=target_root)
         except ManifestParseError as e:
             findings.append(
                 Finding(

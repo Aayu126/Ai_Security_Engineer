@@ -90,7 +90,7 @@ class HardenedWalker:
         """
         # If the root itself is a single file, validate and yield directly
         if self.root.is_file():
-            if is_safe_file_size(self.root, self.max_file_size) and not is_binary_file(self.root):
+            if is_safe_file_size(self.root, self.max_file_size) and not is_binary_file(self.root, trusted_root=self.root):
                 yield self.root
             return
 
@@ -160,7 +160,7 @@ class HardenedWalker:
                     continue
 
                 # Security Check 6: Binary Filter
-                if is_binary_file(file_path):
+                if is_binary_file(file_path, trusted_root=self.root):
                     continue
 
                 yield file_path
