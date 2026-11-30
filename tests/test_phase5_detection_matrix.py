@@ -30,7 +30,23 @@ from ai_security_engineer.scanners.secrets.scanner import SecretsScanner
         ("SEC-006", "OPENAI_API_KEY = '" + "sk-" + "proj-1234567890abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ1234567890abcdefghij'\n", "OPENAI_API_KEY = 'sk-test-example-dummy-key-placeholder-xxxx'\n", "openai.env"),
         ("SEC-007", "AUTH_HEADER = 'Bearer eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJzdWIiOiIxMjM0NTY3ODkwIiwibmFtZSI6IkFsaWNlIn0.SflKxwRJSMeKKF2QT4fwpMeJf36POk6yJV_adQssw5c'\n", "AUTH_HEADER = 'Bearer eyJhbGciOi...' # placeholder\n", "jwt.env"),
         ("SEC-008", 'api_key = "wK9Z2xL8vP3mQ7rT1uB4nC6yD5eF0gH2"\n', 'api_key = "your_api_key_here"\n', "generic.env"),
-        ("SEC-009", "DATABASE_URL = 'postgresql://test_user:TEST_ONLY_NOT_A_REAL_PASSWORD@postgres.example.invalid:5432/test_db'\nMONGO_URI = 'mongodb://test_user:TEST_ONLY_NOT_A_REAL_PASSWORD@cluster0.example.invalid/test_db'\n", "DATABASE_URL = 'sqlite:///:memory:'\n", "db.env"),
+        (
+            "SEC-009",
+            (
+                "DATABASE_URL = '"
+                + "postgres"
+                + "ql://"
+                + "test_user:TEST_ONLY_NOT_A_REAL_PASSWORD@"
+                + "postgres.example.invalid:5432/test_db'\n"
+                "MONGO_URI = '"
+                + "mongo"
+                + "db://"
+                + "test_user:TEST_ONLY_NOT_A_REAL_PASSWORD@"
+                + "cluster0.example.invalid/test_db'\n"
+            ),
+            "DATABASE_URL = 'sqlite:///:memory:'\n",
+            "db.env",
+        ),
     ],
 )
 def test_secrets_matrix_positive_and_negative(tmp_path: Path, rule_id: str, vulnerable_content: str, safe_content: str, filename: str):
