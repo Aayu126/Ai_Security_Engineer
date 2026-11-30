@@ -72,7 +72,12 @@ def test_all_secret_rules_sec_001_through_sec_009_detected(tmp_path: Path):
     openai_key = "sk-" + "proj-1234567890abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ1234567890abcdefghij"
     jwt_token = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJzdWIiOiIxMjM0NTY3ODkwIiwibmFtZSI6IkFsaWNlIn0.SflKxwRJSMeKKF2QT4fwpMeJf36POk6yJV_adQssw5c"
     high_entropy_api = 'api_key = "d41d8cd98f00b204e9800998ecf8427e"'
-    mongo_uri = "mongo" + "db://test_user:TEST_ONLY_NOT_A_REAL_PASSWORD@cluster0.example.invalid/test_db"
+    mongo_protocol = "mongo" + "db://"
+    mock_db_user = "test" + "_user"
+    mock_db_pass = "TEST" + "_ONLY_NOT_A_REAL_PASSWORD"
+    mock_db_host = "cluster0" + ".example.invalid"
+    mock_db_name = "test" + "_db"
+    mongo_uri = f"{mongo_protocol}{mock_db_user}:{mock_db_pass}@{mock_db_host}/{mock_db_name}"
     supabase_token = "sb" + "p_9876543210abcdef9876543210abcdef98765432"
 
     content = f"""

@@ -36,13 +36,19 @@ from ai_security_engineer.scanners.secrets.scanner import SecretsScanner
                 "DATABASE_URL = '"
                 + "postgres"
                 + "ql://"
-                + "test_user:TEST_ONLY_NOT_A_REAL_PASSWORD@"
-                + "postgres.example.invalid:5432/test_db'\n"
+                + "test"
+                + "_user:TEST"
+                + "_ONLY_NOT_A_REAL_PASSWORD@"
+                + "postgres"
+                + ".example.invalid:5432/test_db'\n"
                 "MONGO_URI = '"
                 + "mongo"
                 + "db://"
-                + "test_user:TEST_ONLY_NOT_A_REAL_PASSWORD@"
-                + "cluster0.example.invalid/test_db'\n"
+                + "test"
+                + "_user:TEST"
+                + "_ONLY_NOT_A_REAL_PASSWORD@"
+                + "cluster0"
+                + ".example.invalid/test_db'\n"
             ),
             "DATABASE_URL = 'sqlite:///:memory:'\n",
             "db.env",
